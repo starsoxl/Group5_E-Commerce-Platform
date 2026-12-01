@@ -1,18 +1,21 @@
 package gui.auth;
+
+import gui.MainFrame;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.JButton;
-import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 
+public class LoginGUI extends JPanel implements ActionListener {
 
-public class LoginGUI extends JFrame implements ActionListener {
+    private final MainFrame mainFrame;
 
     JTextField email;
     JPasswordField password;
@@ -25,13 +28,16 @@ public class LoginGUI extends JFrame implements ActionListener {
     Color red = new Color(220, 45, 45);
 
     public LoginGUI() {
-        setTitle("Shippiedie - Log In");
-        setSize(1280, 720);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setLocationRelativeTo(null);
+        this(null);
+    }
+
+    public LoginGUI(MainFrame mainFrame) {
+        this.mainFrame = mainFrame;
+
+        setPreferredSize(new Dimension(1280, 720));
         setLayout(null);
-        getContentPane().setBackground(Color.WHITE);
-        
+        setBackground(Color.WHITE);
+
         logo = new JLabel("Shippiedie");
         logo.setFont(new Font("Serif", Font.BOLD, 46));
         logo.setForeground(maroon);
@@ -63,7 +69,7 @@ public class LoginGUI extends JFrame implements ActionListener {
         password = new JPasswordField();
         password.setBounds(47, 237, 445, 36);
         panel.add(password);
-        
+
         loginButton = new JButton("Log In");
         loginButton.setBounds(47, 302, 445, 33);
         loginButton.setBackground(gold);
@@ -84,11 +90,7 @@ public class LoginGUI extends JFrame implements ActionListener {
         signupButton.addActionListener(this);
         panel.add(signupButton);
     }
-    
-    /**
-     *
-     * @param 
-     */
+
     @Override
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == loginButton) {
@@ -96,12 +98,17 @@ public class LoginGUI extends JFrame implements ActionListener {
                     || password.getPassword().length == 0) {
                 JOptionPane.showMessageDialog(this, "Please enter your Email and Password!", "Error!", JOptionPane.ERROR_MESSAGE);
             } else {
-                JOptionPane.showMessageDialog(this, "Log In button clicked. Account verification is not connected yet.");
+                password.setText("");
+                if (mainFrame != null) {
+                    mainFrame.showScreen("HOME");
+                }
             }
         } else if (e.getSource() == signupButton) {
-            JOptionPane.showMessageDialog(this, "Create Account transporting...");
+            email.setText("");
+            password.setText("");
+            if (mainFrame != null) {
+                mainFrame.showScreen("REGISTER");
+            }
         }
     }
 }
-
-

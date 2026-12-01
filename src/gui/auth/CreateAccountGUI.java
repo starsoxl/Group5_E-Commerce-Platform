@@ -1,10 +1,14 @@
 package gui.auth;
+
+import gui.MainFrame;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.*;
 
-public class CreateAccountGUI extends JFrame implements ActionListener {
+public class CreateAccountGUI extends JPanel implements ActionListener {
+
+    private final MainFrame mainFrame;
 
     JTextField email;
     JPasswordField password;
@@ -17,19 +21,22 @@ public class CreateAccountGUI extends JFrame implements ActionListener {
     Color red = new Color(220, 45, 45);
 
     public CreateAccountGUI() {
-        setTitle("Shippiedie - Create Account");
-        setSize(1280, 720);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setLocationRelativeTo(null);
+        this(null);
+    }
+
+    public CreateAccountGUI(MainFrame mainFrame) {
+        this.mainFrame = mainFrame;
+
+        setPreferredSize(new Dimension(1280, 720));
         setLayout(null);
-        getContentPane().setBackground(Color.WHITE);
+        setBackground(Color.WHITE);
 
         logo = new JLabel("Shippiedie");
         logo.setFont(new Font("Serif", Font.BOLD, 46));
         logo.setForeground(maroon);
         logo.setBounds(510, 45, 300, 65);
         add(logo);
-        
+
         JPanel panel = new JPanel(null);
         panel.setBackground(beige);
         panel.setBounds(355, 150, 545, 435);
@@ -62,7 +69,7 @@ public class CreateAccountGUI extends JFrame implements ActionListener {
         signupButton.setFocusPainted(false);
         signupButton.addActionListener(this);
         panel.add(signupButton);
-        
+
         prompt = new JLabel("Go Back to");
         prompt.setBounds(205, 365, 75, 25);
         panel.add(prompt);
@@ -84,12 +91,19 @@ public class CreateAccountGUI extends JFrame implements ActionListener {
                     || password.getPassword().length == 0) {
                 JOptionPane.showMessageDialog(this, "Please enter your Email and Password first!", "Error", JOptionPane.ERROR_MESSAGE);
             } else {
-                JOptionPane.showMessageDialog(this, "Sign Up button clicked. Saving accounts is not connected yet.");
+                JOptionPane.showMessageDialog(this, "Account created! Returning to Log In...");
+                email.setText("");
+                password.setText("");
+                if (mainFrame != null) {
+                    mainFrame.showScreen("LOGIN");
+                }
             }
         } else if (e.getSource() == loginButton) {
-            JOptionPane.showMessageDialog(this,
-                    "Going to Log In...");
+            email.setText("");
+            password.setText("");
+            if (mainFrame != null) {
+                mainFrame.showScreen("LOGIN");
+            }
         }
     }
 }
-

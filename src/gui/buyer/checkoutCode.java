@@ -1,5 +1,6 @@
 package gui.buyer;
 
+import gui.MainFrame;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.*;
@@ -7,15 +8,11 @@ import java.util.LinkedList;
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
-/**
- *
- * @author xyrell
- */
-public class checkoutCode extends JFrame implements ActionListener {
+public class checkoutCode extends JPanel implements ActionListener {
 
-    // ---------- colors (same as the design)
-    private Color gold = new Color(205, 171, 91);
-    private Color maroon = new Color(123, 45, 45);
+    private final MainFrame mainFrame;
+
+    // ---------- colors
     private Color bg = new Color(255, 253, 247);
     private Color beige = new Color(240, 234, 220);
     private Color addressbeige = new Color(230, 224, 201);
@@ -24,13 +21,11 @@ public class checkoutCode extends JFrame implements ActionListener {
     private Color pinkborder = new Color(238, 150, 150);
     private String peso = "₱";
 
-    // ---------- connection to the cart window
+    // ---------- connection to the cart panel
     private cartcode cart;
 
     // ---------- header
-    private JPanel header;
-    private JButton back, profile, gear;
-    private JLabel title;
+    private BuyerHeader header;
 
     // ---------- delivery address
     private JPanel addresspanel;
@@ -42,7 +37,7 @@ public class checkoutCode extends JFrame implements ActionListener {
     private JScrollPane scroll;
     private JLabel truck, ships;
 
-    // ---------- data from the cart (LinkedList of the selected items)
+    // ---------- data from the cart
     private LinkedList<cartcode.CartItem> items;
     private int discount;
 
@@ -57,45 +52,22 @@ public class checkoutCode extends JFrame implements ActionListener {
     private String paymentMethod = "Cash on Delivery";
 
     checkoutCode(cartcode cart, LinkedList<cartcode.CartItem> items, int discount) {
+        this(null, cart, items, discount);
+    }
 
+    public checkoutCode(MainFrame mainFrame, cartcode cart, LinkedList<cartcode.CartItem> items, int discount) {
+        this.mainFrame = mainFrame;
         this.cart = cart;
         this.items = items;
         this.discount = discount;
 
-        setTitle("Checkout");
-        getContentPane().setPreferredSize(new Dimension(1280, 720));
-        getContentPane().setBackground(bg);
+        setPreferredSize(new Dimension(1280, 720));
+        setBackground(bg);
         setLayout(null);
-        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-        setResizable(false);
 
-        // ---------- header
-        header = new JPanel();
-        header.setLayout(null);
-        header.setBackground(gold);
-        header.setBounds(0, 0, 1280, 81);
+        // ---------- shared header
+        header = new BuyerHeader(mainFrame, true, "Back to Cart", this::returnToCart);
         add(header);
-
-        back = new JButton(new DrawIcon(1, 35, 30));
-        flat(back);
-        back.setBounds(27, 24, 35, 30);
-        header.add(back);
-
-        title = new JLabel("Back to Cart");
-        title.setFont(new Font("Serif", Font.BOLD, 38));
-        title.setForeground(maroon);
-        title.setBounds(84, 0, 500, 81);
-        header.add(title);
-
-        profile = new JButton(new DrawIcon(2, 37, 37));
-        flat(profile);
-        profile.setBounds(1157, 21, 37, 37);
-        header.add(profile);
-
-        gear = new JButton(new DrawIcon(3, 37, 37));
-        flat(gear);
-        gear.setBounds(1216, 21, 37, 37);
-        header.add(gear);
 
         // ---------- delivery address
         addresspanel = new RoundPanel(addressbeige, 10);
@@ -133,6 +105,7 @@ public class checkoutCode extends JFrame implements ActionListener {
         addresspanel.add(home);
 
         change = new JButton("Change");
+        change.setMargin(new Insets(0, 0, 0, 0));
         change.setContentAreaFilled(false);
         change.setBorderPainted(false);
         change.setFocusPainted(false);
@@ -143,7 +116,7 @@ public class checkoutCode extends JFrame implements ActionListener {
         change.setBounds(1049, 47, 114, 52);
         addresspanel.add(change);
 
-        // ---------- product panel (scroll pane, one row for every item from the cart)
+        // ---------- product panel
         productpanel = new RoundPanel(beige, 10);
         productpanel.setBounds(61, 274, 547, 156);
         add(productpanel);
@@ -164,7 +137,7 @@ public class checkoutCode extends JFrame implements ActionListener {
         scroll.setBounds(0, 0, 547, 156);
         productpanel.add(scroll);
 
-        // ---------- ships in 1-4 days (under the product panel, same left edge)
+        // ---------- ships in 1-4 days
         truck = new JLabel(new DrawIcon(11, 30, 22));
         truck.setBounds(61, 452, 30, 22);
         add(truck);
@@ -185,22 +158,24 @@ public class checkoutCode extends JFrame implements ActionListener {
 
         paymentlbl = new JLabel("Payment Method");
         paymentlbl.setFont(new Font("SansSerif", Font.BOLD, 18));
-        paymentlbl.setBounds(55, 17, 220, 24);
+        paymentlbl.setBounds(55, 17, 175, 24);
         paymentpanel.add(paymentlbl);
 
-        cashlbl = new JLabel("Cash on Delivery");
+        cashlbl = new JLabel("Cash on Delivery", SwingConstants.RIGHT);
         cashlbl.setFont(new Font("SansSerif", Font.PLAIN, 15));
-        cashlbl.setBounds(324, 18, 170, 22);
+        cashlbl.setBounds(230, 18, 242, 22);
         paymentpanel.add(cashlbl);
 
         changepay = new JButton("CHANGE");
         changepay.setFont(new Font("SansSerif", Font.PLAIN, 13));
         changepay.setForeground(red);
+        changepay.setMargin(new Insets(0, 0, 0, 0));
+        changepay.setHorizontalAlignment(SwingConstants.RIGHT);
         changepay.setContentAreaFilled(false);
         changepay.setBorderPainted(false);
         changepay.setFocusPainted(false);
         changepay.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        changepay.setBounds(486, 15, 80, 28);
+        changepay.setBounds(485, 15, 68, 28);
         paymentpanel.add(changepay);
 
         // ---------- totals
@@ -251,6 +226,7 @@ public class checkoutCode extends JFrame implements ActionListener {
         placeorder = new JButton("Place Order");
         placeorder.setFont(new Font("SansSerif", Font.BOLD, 20));
         placeorder.setForeground(new Color(35, 28, 10));
+        placeorder.setMargin(new Insets(0, 0, 0, 0));
         placeorder.setContentAreaFilled(false);
         placeorder.setBorderPainted(false);
         placeorder.setFocusPainted(false);
@@ -263,50 +239,28 @@ public class checkoutCode extends JFrame implements ActionListener {
         showOrder();
         showTotals();
 
-        // ---------- action listener (connection to the cart: Back to Cart only)
-        back.addActionListener(this);
         change.addActionListener(this);
         changepay.addActionListener(this);
         placeorder.addActionListener(this);
-
-        addWindowListener(new WindowAdapter() {
-            public void windowClosing(WindowEvent e) {
-                if (cart != null) {
-                    cart.setVisible(true);
-                }
-                dispose();
-            }
-        });
-
-        pack();
-        if (cart != null) {
-            setLocation(cart.getLocation());
-        } else {
-            setLocationRelativeTo(null);
-        }
     }
 
-    // =====================================================================
-    // ACTION LISTENER
-    // =====================================================================
+    @Override
     public void actionPerformed(ActionEvent e) {
+        Object src = e.getSource();
 
-        if (e.getSource() == back) {
-            returnToCart();
-        } else if (e.getSource() == change) {
+        if (src == change) {
             changeAddress();
-        } else if (e.getSource() == changepay) {
+        } else if (src == changepay) {
             changePaymentMethod();
-        } else if (e.getSource() == placeorder) {
+        } else if (src == placeorder) {
             placeOrder();
         }
     }
 
     void returnToCart() {
-        if (cart != null) {
-            cart.setVisible(true);
+        if (mainFrame != null) {
+            mainFrame.showScreen("CART");
         }
-        dispose();
     }
 
     void changeAddress() {
@@ -380,15 +334,13 @@ public class checkoutCode extends JFrame implements ActionListener {
 
             if (cart != null) {
                 cart.completeCheckout(items);
-                cart.setVisible(true);
             }
-            dispose();
+            if (mainFrame != null) {
+                mainFrame.showScreen("CART");
+            }
         }
     }
 
-    // =====================================================================
-    // shows every item that was selected in the cart
-    // =====================================================================
     void showOrder() {
         content.removeAll();
 
@@ -430,9 +382,6 @@ public class checkoutCode extends JFrame implements ActionListener {
         content.repaint();
     }
 
-    // =====================================================================
-    // Total Price, Vouchers and Total Payment
-    // =====================================================================
     void showTotals() {
         int sub = 0;
         if (items != null) {
@@ -447,19 +396,6 @@ public class checkoutCode extends JFrame implements ActionListener {
         totalpayval.setText(peso + String.format("%,d", sub - save));
     }
 
-    // makes a button look flat (no border, no background)
-    void flat(JButton b) {
-        b.setContentAreaFilled(false);
-        b.setBorderPainted(false);
-        b.setFocusPainted(false);
-        b.setOpaque(false);
-        b.setMargin(new Insets(0, 0, 0, 0));
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-    }
-
-    // =====================================================================
-    // SMALL DRAWING CLASSES (rounded panel, rounded button, icons)
-    // =====================================================================
     class RoundPanel extends JPanel {
         Color c;
         int arc;
@@ -480,7 +416,6 @@ public class checkoutCode extends JFrame implements ActionListener {
         }
     }
 
-    // paints a button with a filled rounded background and a 1px border
     class RoundButtonUI extends javax.swing.plaf.basic.BasicButtonUI {
         Color fill, border;
 
@@ -503,7 +438,7 @@ public class checkoutCode extends JFrame implements ActionListener {
         }
     }
 
-    // type: 1 arrow, 2 profile, 3 gear, 6 voucher, 9 pin, 10 card, 11 truck
+    // type: 6 voucher, 9 pin, 10 card, 11 truck
     class DrawIcon implements Icon {
         int type, w, h;
 
@@ -513,13 +448,8 @@ public class checkoutCode extends JFrame implements ActionListener {
             this.h = h;
         }
 
-        public int getIconWidth() {
-            return w;
-        }
-
-        public int getIconHeight() {
-            return h;
-        }
+        public int getIconWidth() { return w; }
+        public int getIconHeight() { return h; }
 
         public void paintIcon(Component c, Graphics g0, int x, int y) {
             Graphics2D g = (Graphics2D) g0.create();
@@ -529,47 +459,7 @@ public class checkoutCode extends JFrame implements ActionListener {
             g.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.setColor(Color.BLACK);
 
-            if (type == 1) { // arrow
-                g.setColor(Color.WHITE);
-                g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.drawLine(2, h / 2, w - 2, h / 2);
-                g.drawLine(2, h / 2, w / 2 - 1, 2);
-                g.drawLine(2, h / 2, w / 2 - 1, h - 2);
-            } else if (type == 2) { // profile
-                g.setColor(Color.WHITE);
-                g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                Ellipse2D.Double circle = new Ellipse2D.Double(1.5, 1.5, w - 3, h - 3);
-                g.draw(circle);
-                double hr = w * 0.16;
-                g.draw(new Ellipse2D.Double(w / 2.0 - hr, h * 0.22, 2 * hr, 2 * hr));
-                Shape old = g.getClip();
-                g.setClip(circle);
-                g.draw(new Arc2D.Double(w * 0.2, h * 0.62, w * 0.6, h * 0.6, 0, 180, Arc2D.OPEN));
-                g.setClip(old);
-            } else if (type == 3) { // gear
-                double cx = w / 2.0, cy = h / 2.0, R = Math.min(w, h) / 2.0 - 1.5, r = R * 0.78;
-                Path2D.Double p = new Path2D.Double();
-                double[] da = { -13, -8, 8, 13 };
-                double[] rr = { r, R, R, r };
-                for (int i = 0; i < 8; i++) {
-                    double a = Math.toRadians(i * 45);
-                    for (int k = 0; k < 4; k++) {
-                        double ang = a + Math.toRadians(da[k]);
-                        double px = cx + rr[k] * Math.cos(ang), py = cy + rr[k] * Math.sin(ang);
-                        if (i == 0 && k == 0) {
-                            p.moveTo(px, py);
-                        } else {
-                            p.lineTo(px, py);
-                        }
-                    }
-                }
-                p.closePath();
-                g.setColor(Color.WHITE);
-                g.setStroke(new BasicStroke(2.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.draw(p);
-                double ir = R * 0.34;
-                g.draw(new Ellipse2D.Double(cx - ir, cy - ir, 2 * ir, 2 * ir));
-            } else if (type == 6) { // voucher
+            if (type == 6) {
                 g.setStroke(new BasicStroke(1.5f));
                 g.drawRoundRect(1, 1, w - 2, h - 2, 6, 6);
                 g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f,
@@ -578,7 +468,7 @@ public class checkoutCode extends JFrame implements ActionListener {
                 g.setStroke(new BasicStroke(1f));
                 g.setFont(new Font("SansSerif", Font.BOLD, 13));
                 g.drawString("%", w / 3 + 5, h / 2 + 5);
-            } else if (type == 9) { // location pin
+            } else if (type == 9) {
                 double cx = w / 2.0, cy = h * 0.40, r = w * 0.44;
                 Path2D.Double p = new Path2D.Double();
                 p.append(new Arc2D.Double(cx - r, cy - r, 2 * r, 2 * r, -40, 260, Arc2D.OPEN), false);
@@ -588,14 +478,14 @@ public class checkoutCode extends JFrame implements ActionListener {
                 g.draw(p);
                 double ir = r * 0.38;
                 g.draw(new Ellipse2D.Double(cx - ir, cy - ir, 2 * ir, 2 * ir));
-            } else if (type == 10) { // credit card
+            } else if (type == 10) {
                 g.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawRoundRect(1, 1, w - 3, h - 3, 5, 5);
                 g.setStroke(new BasicStroke(2.6f));
                 g.drawLine(2, 7, w - 3, 7);
                 g.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawLine(5, h - 6, 11, h - 6);
-            } else if (type == 11) { // delivery truck
+            } else if (type == 11) {
                 g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawRect(7, 2, 12, 13);
                 Path2D.Double cab = new Path2D.Double();
@@ -619,13 +509,8 @@ public class checkoutCode extends JFrame implements ActionListener {
     }
 
     class RedBarUI extends BasicScrollBarUI {
-        protected JButton createDecreaseButton(int o) {
-            return zero();
-        }
-
-        protected JButton createIncreaseButton(int o) {
-            return zero();
-        }
+        protected JButton createDecreaseButton(int o) { return zero(); }
+        protected JButton createIncreaseButton(int o) { return zero(); }
 
         JButton zero() {
             JButton b = new JButton();
@@ -633,8 +518,7 @@ public class checkoutCode extends JFrame implements ActionListener {
             return b;
         }
 
-        protected void paintTrack(Graphics g, JComponent c, Rectangle r) {
-        }
+        protected void paintTrack(Graphics g, JComponent c, Rectangle r) {}
 
         protected void paintThumb(Graphics g, JComponent c, Rectangle r) {
             Graphics2D g2 = (Graphics2D) g.create();

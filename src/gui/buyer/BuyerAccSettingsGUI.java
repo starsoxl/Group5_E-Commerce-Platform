@@ -1,18 +1,24 @@
 package gui.buyer;
 
+import gui.MainFrame;
 import java.awt.*;
 import java.awt.event.*;
 import javax.swing.*;
 
-public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
-    private JPanel topNav, sideNav, contentPanel;
-    private JLabel lblLogo, lblTitle, lblSubtitle;
+public class BuyerAccSettingsGUI extends JPanel implements ActionListener {
+
+    private final MainFrame mainFrame;
+
+    private BuyerHeader header;
+    private JPanel sideNav, contentPanel;
+    private JLabel lblTitle, lblSubtitle;
+    private JButton btnLogout, btnSellerPortal, btnCardSeller;
     private JButton btnMenuProfile, btnMenuAddress, btnMenuPayment, btnMenuOrders, btnMenuVouchers, btnMenuSecurity;
 
     private JPanel pageProfile, pageAddress, pagePayment, pageOrders, pageVouchers, pageSecurity;
 
     private JPanel profileCard, formCard;
-    private JLabel lblNameCard, lblEmailCard, lblBadge;
+    private JLabel lblNameCard, lblEmailCard, lblBadge, lblSellerHint;
     private JLabel lblFullName, lblUsername, lblEmail, lblPhone, lblGender, lblDob;
     private JTextField txtFullName, txtUsername, txtEmail, txtPhone, txtDob;
     private JComboBox<String> cmbGender;
@@ -47,40 +53,41 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
     private String savedPhone = "+63 917 123 456";
     private String savedGender = "Male";
     private String savedDob = "06/15/1995";
+    private String savedPassword = "password123";
+    private boolean isVerifiedSeller = false;
 
     private static final String[] genders = {"Male", "Female", "Prefer not to say"};
     private static final String[] payMethods = {"Cash on Delivery", "GCash", "Credit / Debit Card"};
 
-    BuyerAccSettingsGUI() {
+    public BuyerAccSettingsGUI() {
+        this(null);
+    }
 
-        setTitle("Shippiedie - Buyer Account Settings");
-        setSize(1280, 720);
+    public BuyerAccSettingsGUI(MainFrame mainFrame) {
+        this.mainFrame = mainFrame;
+
+        setPreferredSize(new Dimension(1280, 720));
         setLayout(null);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setLocationRelativeTo(null);
 
         Color beige = new Color(224, 215, 192);
         Color gold = new Color(239, 190, 75);
+        Color maroon = new Color(102, 34, 34);
         Color activeTabColor = new Color(212, 200, 175);
         Color bgLight = new Color(245, 242, 235);
 
-        getContentPane().setBackground(beige);
+        setBackground(beige);
 
-        topNav = new JPanel();
-        topNav.setLayout(null);
-        topNav.setBounds(0, 0, 1280, 75);
-        topNav.setBackground(gold);
-        add(topNav);
-
-        lblLogo = new JLabel("SHIPPIEDIE");
-        lblLogo.setBounds(40, 20, 150, 30);
-        lblLogo.setFont(new Font("Arial", Font.BOLD, 18));
-        lblLogo.setForeground(Color.DARK_GRAY);
-        topNav.add(lblLogo);
+        // ---------- shared header with back arrow to Home
+        header = new BuyerHeader(mainFrame, true, null, () -> {
+            if (this.mainFrame != null) {
+                this.mainFrame.showScreen("HOME");
+            }
+        });
+        add(header);
 
         sideNav = new JPanel();
         sideNav.setLayout(null);
-        sideNav.setBounds(0, 75, 260, 645);
+        sideNav.setBounds(0, 80, 260, 640);
         sideNav.setBackground(beige);
         add(sideNav);
 
@@ -144,27 +151,58 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
         btnMenuSecurity.setFocusPainted(false);
         sideNav.add(btnMenuSecurity);
 
+        btnLogout = new JButton("  Log Out");
+        btnLogout.setBounds(20, 320, 220, 35);
+        btnLogout.setFont(new Font("Arial", Font.BOLD, 13));
+        btnLogout.setForeground(new Color(180, 40, 40));
+        btnLogout.setHorizontalAlignment(SwingConstants.LEFT);
+        btnLogout.setBackground(beige);
+        btnLogout.setBorderPainted(false);
+        btnLogout.setFocusPainted(false);
+        sideNav.add(btnLogout);
+
+        JSeparator navSep = new JSeparator();
+        navSep.setBounds(25, 372, 210, 2);
+        sideNav.add(navSep);
+
+        JLabel lblSellerSection = new JLabel("SELLER CENTER");
+        lblSellerSection.setBounds(30, 386, 180, 20);
+        lblSellerSection.setFont(new Font("Arial", Font.BOLD, 11));
+        lblSellerSection.setForeground(Color.GRAY);
+        sideNav.add(lblSellerSection);
+
+        btnSellerPortal = new JButton("  Become a Seller");
+        btnSellerPortal.setBounds(20, 412, 220, 40);
+        btnSellerPortal.setFont(new Font("Arial", Font.BOLD, 13));
+        btnSellerPortal.setForeground(Color.WHITE);
+        btnSellerPortal.setBackground(maroon);
+        btnSellerPortal.setHorizontalAlignment(SwingConstants.LEFT);
+        btnSellerPortal.setBorderPainted(false);
+        btnSellerPortal.setFocusPainted(false);
+        btnSellerPortal.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        sideNav.add(btnSellerPortal);
+
         contentPanel = new JPanel();
         contentPanel.setLayout(null);
-        contentPanel.setBounds(260, 75, 1020, 645);
+        contentPanel.setBounds(260, 80, 1020, 640);
         contentPanel.setBackground(bgLight);
         add(contentPanel);
 
         lblTitle = new JLabel("My Profile Settings");
-        lblTitle.setBounds(50, 30, 350, 30);
+        lblTitle.setBounds(50, 25, 350, 30);
         lblTitle.setFont(new Font("Arial", Font.BOLD, 20));
         lblTitle.setForeground(Color.DARK_GRAY);
         contentPanel.add(lblTitle);
 
         lblSubtitle = new JLabel("Manage your personal information and account preferences.");
-        lblSubtitle.setBounds(50, 60, 550, 20);
+        lblSubtitle.setBounds(50, 55, 550, 20);
         lblSubtitle.setFont(new Font("Arial", Font.PLAIN, 12));
         lblSubtitle.setForeground(Color.GRAY);
         contentPanel.add(lblSubtitle);
 
         pageProfile = new JPanel();
         pageProfile.setLayout(null);
-        pageProfile.setBounds(0, 95, 1020, 550);
+        pageProfile.setBounds(0, 90, 1020, 550);
         pageProfile.setBackground(bgLight);
         contentPanel.add(pageProfile);
 
@@ -191,23 +229,42 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
         pageProfile.add(profileCard);
 
         lblNameCard = new JLabel(savedFullName, SwingConstants.CENTER);
-        lblNameCard.setBounds(20, 140, 200, 25);
+        lblNameCard.setBounds(20, 125, 200, 25);
         lblNameCard.setFont(new Font("Arial", Font.BOLD, 15));
         profileCard.add(lblNameCard);
 
         lblEmailCard = new JLabel(savedEmail, SwingConstants.CENTER);
-        lblEmailCard.setBounds(20, 165, 200, 20);
+        lblEmailCard.setBounds(20, 150, 200, 20);
         lblEmailCard.setFont(new Font("Arial", Font.PLAIN, 11));
         lblEmailCard.setForeground(Color.GRAY);
         profileCard.add(lblEmailCard);
 
         lblBadge = new JLabel("Verified Buyer", SwingConstants.CENTER);
-        lblBadge.setBounds(50, 210, 140, 30);
+        lblBadge.setBounds(40, 190, 160, 30);
         lblBadge.setFont(new Font("Arial", Font.BOLD, 11));
         lblBadge.setForeground(new Color(40, 140, 40));
         lblBadge.setOpaque(true);
         lblBadge.setBackground(new Color(220, 245, 220));
         profileCard.add(lblBadge);
+
+        JSeparator cardSep = new JSeparator();
+        cardSep.setBounds(25, 245, 190, 2);
+        profileCard.add(cardSep);
+
+        lblSellerHint = new JLabel("Want to sell on Shippidie?", SwingConstants.CENTER);
+        lblSellerHint.setBounds(20, 262, 200, 20);
+        lblSellerHint.setFont(new Font("Arial", Font.PLAIN, 11));
+        lblSellerHint.setForeground(Color.GRAY);
+        profileCard.add(lblSellerHint);
+
+        btnCardSeller = new JButton("Apply as Seller");
+        btnCardSeller.setBounds(35, 290, 170, 36);
+        btnCardSeller.setFont(new Font("Arial", Font.BOLD, 12));
+        btnCardSeller.setForeground(Color.WHITE);
+        btnCardSeller.setBackground(maroon);
+        btnCardSeller.setFocusPainted(false);
+        btnCardSeller.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        profileCard.add(btnCardSeller);
 
         formCard = new JPanel();
         formCard.setLayout(null);
@@ -272,7 +329,7 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
 
         pageAddress = new JPanel();
         pageAddress.setLayout(null);
-        pageAddress.setBounds(0, 95, 1020, 550);
+        pageAddress.setBounds(0, 90, 1020, 550);
         pageAddress.setBackground(bgLight);
         pageAddress.setVisible(false);
         contentPanel.add(pageAddress);
@@ -329,7 +386,7 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
 
         pagePayment = new JPanel();
         pagePayment.setLayout(null);
-        pagePayment.setBounds(0, 95, 1020, 550);
+        pagePayment.setBounds(0, 90, 1020, 550);
         pagePayment.setBackground(bgLight);
         pagePayment.setVisible(false);
         contentPanel.add(pagePayment);
@@ -369,7 +426,7 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
 
         pageOrders = new JPanel();
         pageOrders.setLayout(null);
-        pageOrders.setBounds(0, 95, 1020, 550);
+        pageOrders.setBounds(0, 90, 1020, 550);
         pageOrders.setBackground(bgLight);
         pageOrders.setVisible(false);
         contentPanel.add(pageOrders);
@@ -398,7 +455,7 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
 
         pageVouchers = new JPanel();
         pageVouchers.setLayout(null);
-        pageVouchers.setBounds(0, 95, 1020, 550);
+        pageVouchers.setBounds(0, 90, 1020, 550);
         pageVouchers.setBackground(bgLight);
         pageVouchers.setVisible(false);
         contentPanel.add(pageVouchers);
@@ -426,7 +483,7 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
 
         pageSecurity = new JPanel();
         pageSecurity.setLayout(null);
-        pageSecurity.setBounds(0, 95, 1020, 550);
+        pageSecurity.setBounds(0, 90, 1020, 550);
         pageSecurity.setBackground(bgLight);
         pageSecurity.setVisible(false);
         contentPanel.add(pageSecurity);
@@ -477,6 +534,9 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
         btnUpdatePass.setFocusPainted(false);
         securityCard.add(btnUpdatePass);
 
+        btnLogout.addActionListener(this);
+        btnSellerPortal.addActionListener(this);
+        btnCardSeller.addActionListener(this);
         btnSave.addActionListener(this);
         btnReset.addActionListener(this);
         btnSaveAddress.addActionListener(this);
@@ -489,8 +549,44 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
         btnMenuOrders.addActionListener(this);
         btnMenuVouchers.addActionListener(this);
         btnMenuSecurity.addActionListener(this);
+    }
 
-        setVisible(true);
+    private void handleSellerAccess() {
+        if (isVerifiedSeller) {
+            if (mainFrame != null) {
+                mainFrame.showScreen("SELLER_CENTER");
+            }
+            return;
+        }
+
+        Window parentWindow = SwingUtilities.getWindowAncestor(this);
+        SellerVerificationDialog dialog = new SellerVerificationDialog(
+                parentWindow,
+                savedFullName,
+                savedEmail,
+                savedPhone,
+                savedPassword,
+                chkTwoFactor.isSelected(),
+                this::activateSellerStatus,
+                () -> {
+                    activateSellerStatus();
+                    if (mainFrame != null) {
+                        mainFrame.showScreen("SELLER_CENTER");
+                    }
+                }
+        );
+        dialog.setVisible(true);
+    }
+
+    private void activateSellerStatus() {
+        isVerifiedSeller = true;
+        lblBadge.setText("Verified Buyer & Seller");
+        lblBadge.setForeground(new Color(102, 34, 34));
+        lblBadge.setBackground(new Color(247, 232, 190));
+
+        lblSellerHint.setText("Seller privileges active");
+        btnCardSeller.setText("Open Seller Center");
+        btnSellerPortal.setText("  Open Seller Center");
     }
 
     private void switchPage(JButton activeBtn, JPanel activePage, String title, String subtitle) {
@@ -524,8 +620,15 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
 
     @Override
     public void actionPerformed(ActionEvent e) {
-
-        if (e.getSource() == btnMenuProfile) {
+        if (e.getSource() == btnLogout) {
+            if (mainFrame != null) {
+                mainFrame.showScreen("LOGIN");
+            }
+        }
+        else if (e.getSource() == btnSellerPortal || e.getSource() == btnCardSeller) {
+            handleSellerAccess();
+        }
+        else if (e.getSource() == btnMenuProfile) {
             switchPage(btnMenuProfile, pageProfile, "My Profile Settings", "Manage your personal information and account preferences.");
         }
         else if (e.getSource() == btnMenuAddress) {
@@ -593,18 +696,17 @@ public class BuyerAccSettingsGUI extends JFrame implements ActionListener {
 
             if (oldPass.isEmpty() || newPass.isEmpty() || confirmPass.isEmpty()) {
                 JOptionPane.showMessageDialog(this, "Please fill out all password fields!", "Error", JOptionPane.ERROR_MESSAGE);
+            } else if (!oldPass.equals(savedPassword)) {
+                JOptionPane.showMessageDialog(this, "Current password is incorrect!", "Error", JOptionPane.ERROR_MESSAGE);
             } else if (!newPass.equals(confirmPass)) {
                 JOptionPane.showMessageDialog(this, "New password and confirm password do not match!", "Error", JOptionPane.ERROR_MESSAGE);
             } else {
+                savedPassword = newPass;
                 txtOldPass.setText("");
                 txtNewPass.setText("");
                 txtConfirmPass.setText("");
                 JOptionPane.showMessageDialog(this, "Password successfully updated!");
             }
         }
-    }
-
-    public static void main(String[] args) {
-        new BuyerAccSettingsGUI();
     }
 }

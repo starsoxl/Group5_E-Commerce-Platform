@@ -1,8 +1,10 @@
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
+package gui.seller;
+
 import java.awt.*;
 import java.awt.event.*;
 import java.util.LinkedList;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
 public class SellerAccountConfig extends JPanel implements ActionListener {
 
@@ -14,7 +16,7 @@ public class SellerAccountConfig extends JPanel implements ActionListener {
     private LinkedList<String> accountListData;
     private Color bgColor = new Color(222, 213, 191);
 
-    SellerAccountConfig() {
+    public SellerAccountConfig() {
 
         setLayout(new BorderLayout(15, 15));
         setBackground(bgColor);

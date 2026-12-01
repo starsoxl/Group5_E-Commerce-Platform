@@ -1,3 +1,5 @@
+package gui.seller;
+
 public class Product {
 
     private String name;
@@ -32,4 +34,3 @@ public class Product {
                 + " | Stock: " + stock;
     }
 }
-

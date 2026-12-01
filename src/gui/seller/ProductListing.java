@@ -1,3 +1,5 @@
+package gui.seller;
+
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -16,7 +18,7 @@ public class ProductListing extends JPanel implements ActionListener {
 
     private JButton btnAdd, btnUpdate, btnDelete, btnClear, btnClearFields;
 
-    ProductListing() {
+    public ProductListing() {
 
         setLayout(new BorderLayout(15, 15));
         setBackground(new Color(222, 213, 191));

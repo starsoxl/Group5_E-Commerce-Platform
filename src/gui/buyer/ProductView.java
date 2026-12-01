@@ -1,23 +1,23 @@
 package gui.buyer;
 
+import gui.MainFrame;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.Ellipse2D;
 import javax.swing.*;
 
-public class ProductView extends JFrame {
+public class ProductView extends JPanel {
+
+    private final MainFrame mainFrame;
 
     // ---------- colors
-    private Color gold = new Color(208, 175, 102);
-    private Color maroon = new Color(102, 34, 34);
     private Color bg = new Color(249, 245, 237);
     private Color cardBg = new Color(228, 219, 196);
     private Color white = Color.WHITE;
     private Color gray = Color.LIGHT_GRAY;
 
     // ---------- header
-    private JPanel header;
-    private JLabel title, cartIcon, userIcon, gearIcon;
+    private BuyerHeader header;
 
     // ---------- product view components
     private JPanel mainContainer;
@@ -31,52 +31,23 @@ public class ProductView extends JFrame {
     private JLabel minusBtn, qtyValue, plusBtn;
     private JButton addToCartBtn;
 
-    // ---------- quantity tracking variable
     private int quantity = 1;
 
-    ProductView() {
+    public ProductView() {
+        this(null);
+    }
 
-        setTitle("Shippidie - Product View");
-        getContentPane().setPreferredSize(new Dimension(1280, 720));
-        getContentPane().setBackground(bg);
+    public ProductView(MainFrame mainFrame) {
+        this.mainFrame = mainFrame;
+
+        setPreferredSize(new Dimension(1280, 720));
+        setBackground(bg);
         setLayout(null);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setResizable(false);
-        pack();
-        setLocationRelativeTo(null);
 
         // ==========================================
-        // HEADER INITIALIZATION
+        // SHARED HEADER
         // ==========================================
-        header = new JPanel();
-        header.setLayout(null);
-        header.setBackground(gold);
-        header.setBounds(0, 0, 1280, 80);
-
-        title = new JLabel("Shippidie", SwingConstants.CENTER);
-        title.setFont(new Font("Serif", Font.BOLD, 36));
-        title.setForeground(maroon);
-        title.setBounds(540, 20, 200, 40);
-
-        cartIcon = new JLabel("🛒");
-        cartIcon.setFont(new Font("SansSerif", Font.PLAIN, 24));
-        cartIcon.setForeground(white);
-        cartIcon.setBounds(1120, 25, 30, 30);
-
-        userIcon = new JLabel("👤");
-        userIcon.setFont(new Font("SansSerif", Font.PLAIN, 24));
-        userIcon.setForeground(white);
-        userIcon.setBounds(1170, 25, 30, 30);
-
-        gearIcon = new JLabel("⚙");
-        gearIcon.setFont(new Font("SansSerif", Font.PLAIN, 24));
-        gearIcon.setForeground(white);
-        gearIcon.setBounds(1220, 25, 30, 30);
-
-        header.add(title);
-        header.add(cartIcon);
-        header.add(userIcon);
-        header.add(gearIcon);
+        header = new BuyerHeader(mainFrame);
         add(header);
 
         // ==========================================
@@ -87,20 +58,26 @@ public class ProductView extends JFrame {
         mainContainer.setBackground(bg);
         mainContainer.setBounds(0, 80, 1280, 640);
 
-        // Back Button
         backButton = new JLabel("←");
         backButton.setFont(new Font("SansSerif", Font.BOLD, 28));
         backButton.setForeground(Color.DARK_GRAY);
         backButton.setBounds(40, 30, 40, 30);
+        backButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        backButton.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (mainFrame != null) {
+                    mainFrame.showScreen("HOME");
+                }
+            }
+        });
         mainContainer.add(backButton);
 
-        // Large Main Image Placeholder
         mainImagePlace = new JPanel();
         mainImagePlace.setBackground(gray);
         mainImagePlace.setBounds(75, 90, 250, 250);
         mainContainer.add(mainImagePlace);
 
-        // 3 Thumbnail Placeholders underneath
         int thumbX = 75;
         int thumbY = 360;
         for (int i = 0; i < 3; i++) {
@@ -111,7 +88,6 @@ public class ProductView extends JFrame {
             thumbX += 90;
         }
 
-        // Product Name & Price
         productName = new JLabel("PRODUCT NAME");
         productName.setFont(new Font("SansSerif", Font.BOLD, 24));
         productName.setForeground(Color.DARK_GRAY);
@@ -125,14 +101,12 @@ public class ProductView extends JFrame {
         productPrice.setBounds(1040, 90, 160, 40);
         mainContainer.add(productPrice);
 
-        // Rating
         productRating = new JLabel("☆☆☆☆☆ (0 stars)");
         productRating.setFont(new Font("SansSerif", Font.PLAIN, 12));
         productRating.setForeground(Color.GRAY);
         productRating.setBounds(370, 132, 200, 20);
         mainContainer.add(productRating);
 
-        // Description text area (to be improvved)
         productDescription = new JTextArea(
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Fusce in mauris feugiat, malesuada lacus eget, " +
             "sodales justo. Duis venenatis magna eu est cursus, facilisis aliquet elit sodales. Maecenas vehicula enim id " +
@@ -150,12 +124,10 @@ public class ProductView extends JFrame {
         productDescription.setBounds(370, 168, 830, 95);
         mainContainer.add(productDescription);
 
-        // Separator Line
         JSeparator sep = new JSeparator();
         sep.setBounds(370, 280, 830, 2);
         mainContainer.add(sep);
 
-        // Available in Section
         availableLabel = new JLabel("Available in:");
         availableLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
         availableLabel.setForeground(Color.DARK_GRAY);
@@ -180,7 +152,6 @@ public class ProductView extends JFrame {
         colorWhiteText.setBounds(413, 358, 40, 15);
         mainContainer.add(colorWhiteText);
 
-        // Quantity Section
         quantityLabel = new JLabel("Quantity:");
         quantityLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
         quantityLabel.setForeground(Color.DARK_GRAY);
@@ -212,7 +183,6 @@ public class ProductView extends JFrame {
 
         mainContainer.add(qtyBox);
 
-        // --- Quantity Logic ---
         minusBtn.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -233,21 +203,21 @@ public class ProductView extends JFrame {
             }
         });
 
-        // Add to Cart Button
         addToCartBtn = new JButton("Add to Cart");
         addToCartBtn.setFont(new Font("SansSerif", Font.BOLD, 16));
         addToCartBtn.setForeground(Color.DARK_GRAY);
         addToCartBtn.setBackground(cardBg);
         addToCartBtn.setFocusPainted(false);
+        addToCartBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         addToCartBtn.setBounds(500, 440, 280, 50);
+        addToCartBtn.addActionListener(e -> {
+            JOptionPane.showMessageDialog(this, "Added " + quantity + "x " + productName.getText() + " to your cart!");
+        });
         mainContainer.add(addToCartBtn);
 
         add(mainContainer);
     }
 
-    // ==========================================
-    // HELPER METHODS
-    // ==========================================
     private JPanel createColorDot(Color c) {
         JPanel dot = new JPanel() {
             @Override
@@ -265,5 +235,4 @@ public class ProductView extends JFrame {
         dot.setOpaque(false);
         return dot;
     }
-
 }

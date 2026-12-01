@@ -1,9 +1,9 @@
-package productView;
+package gui.buyer;
 
-import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.Ellipse2D;
+import javax.swing.*;
 
 public class ProductView extends JFrame {
 

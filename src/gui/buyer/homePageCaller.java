@@ -1,4 +1,4 @@
-package homePage;
+package gui.buyer;
 
 public class homePageCaller {
     public static void main(String[] args){

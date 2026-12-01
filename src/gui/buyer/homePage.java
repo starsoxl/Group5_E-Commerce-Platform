@@ -1,4 +1,4 @@
-package homePage;
+package gui.buyer;
 
 import javax.swing.*;
 import java.awt.*;

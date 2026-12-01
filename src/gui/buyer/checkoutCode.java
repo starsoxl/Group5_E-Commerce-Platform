@@ -1,4 +1,4 @@
-package cart;
+package gui.buyer;
 
 import java.awt.*;
 import java.awt.event.*;

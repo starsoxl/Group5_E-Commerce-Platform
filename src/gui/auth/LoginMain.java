@@ -1,3 +1,4 @@
+package gui.auth;
 
 public class LoginMain {
 

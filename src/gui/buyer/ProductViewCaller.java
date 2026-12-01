@@ -1,4 +1,4 @@
-package productView;
+package gui.buyer;
 public class ProductViewCaller {
     public static void main(String[] args) {
 

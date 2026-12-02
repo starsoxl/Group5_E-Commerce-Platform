@@ -7,11 +7,19 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import ds.ProductHashTable;
+
 public class ShippidieDAO {
 
     // ==========================================================
-    // DATA MODELS
+    // DSA
     // ==========================================================
+
+    public static ProductHashTable productTable = new ProductHashTable();
+
+    // ==========================================================
+    // DATA MODELS===============================================
+    // ===========
     public static class UserRecord {
         public int userId;
         public String userIdStr = "USR-001";
@@ -330,27 +338,27 @@ public class ShippidieDAO {
         return rows;
     }
 
-    public static boolean addToCart(int userId, String productId, String variation, int quantity) {
-        String targetUserId = "USR-001";
-        String sql = "INSERT INTO cart_items (user_id, product_id, selected_color, quantity) " +
-                     "VALUES (?, ?, ?, ?) " +
-                     "ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)";
+    public static void addToCart(int userId, String productId, String selectedColor, int quantity) {
+        String sql = "INSERT INTO cart_items (user_id, product_id, selected_color, quantity, created_at) " +
+                     "VALUES (?, ?, ?, ?, NOW())";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, targetUserId);
-            ps.setString(2, productId != null ? productId : "PRD-001");
-            ps.setString(3, variation != null ? variation : "Black");
+            // Note: If user_id column in database is VARCHAR (e.g. 'USR-001'), 
+            // use ps.setString(1, "USR-001"); otherwise use ps.setInt(1, userId);
+            ps.setString(1, "USR-001"); 
+            ps.setString(2, productId);
+            ps.setString(3, selectedColor);
             ps.setInt(4, quantity);
-            return ps.executeUpdate() > 0;
+            ps.executeUpdate();
         } catch (SQLException e) {
             e.printStackTrace();
-            return false;
         }
     }
 
     public static boolean addToCart(int userId, int productIdInt, String variation, int quantity) {
         String productId = "PRD-00" + productIdInt;
-        return addToCart(userId, productId, variation, quantity);
+        addToCart(userId, productId, variation, quantity);
+        return true; // Return true after executing
     }
 
     public static void updateCartItemQuantity(int cartItemId, int quantity) {

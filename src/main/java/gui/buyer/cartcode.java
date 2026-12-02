@@ -1,5 +1,6 @@
 package gui.buyer;
 
+
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.*;
@@ -21,6 +22,8 @@ public class cartcode extends JPanel implements ActionListener {
 
     private final MainFrame mainFrame;
 
+
+    
     // ---------- colors
     private Color bg = new Color(255, 253, 247);
     private Color beige = new Color(240, 234, 220);

@@ -197,15 +197,7 @@ public class UserSession {
     // ==========================================
     // CURRENT USER INFORMATION
     // ==========================================
-
-    public static Account getCurrentAccount() {
-        if (currentAccount == null) {
-            return null;
-        }
-
-        return activeSessions.get( currentAccount.getUserId());
-    }
-
+    
     public static ShippidieDAO.UserRecord getCurrentUser() {
         return currentUser;
     }

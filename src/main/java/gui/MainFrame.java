@@ -11,6 +11,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import db.DatabaseManager;
+import db.UserSession;
 import gui.admin.Vouchers;
 import gui.auth.CreateAccountGUI;
 import gui.auth.LoginGUI;
@@ -155,30 +156,41 @@ public class MainFrame extends JFrame {
     }
 
     public void onLoginSuccess(Account account) {
-        this.currentUser = account;
-        if (account == null) {
-            return;
-        }
-        reloadProductCatalog();
-        String role = account.getRole().toUpperCase();
-        if ("SELLER".equals(role)) {
-            Seller seller = DatabaseManager.loadSellerByUser(account);
-            setCurrentSeller(seller);
-            showDynamicScreen("SELLER_CENTER", new SellerConfig(this));
-        } else if ("ADMIN".equals(role)) {
-            showDynamicScreen("ADMIN", new Vouchers(this));
-        } else {
-            refreshBuyerViews();
-            cardLayout.show(container, "HOME");
-        }
+    this.currentUser = account;
+    if (account == null) {
+        return;
     }
+    // Store authenticated account in HashMap
+    UserSession.login(account);
+    reloadProductCatalog();
+    String role = account.getRole().toUpperCase();
+
+    if ("SELLER".equals(role)) {
+        Seller seller = DatabaseManager.loadSellerByUser(account);
+        setCurrentSeller(seller);
+        showDynamicScreen("SELLER_CENTER", new SellerConfig(this));
+    } else if ("ADMIN".equals(role)) {
+        showDynamicScreen("ADMIN", new Vouchers(this)
+        );
+    } else {
+        refreshBuyerViews();
+        cardLayout.show(container, "HOME");
+    }
+}
 
     public void logout() {
-        this.currentUser = null;
-        this.currentSeller = null;
-        this.selectedProduct = null;
-        cardLayout.show(container, "LOGIN");
+    // Remove account from HashMap
+    UserSession.logout();
+        
+    // Remove seller session if applicable
+    if (currentSeller != null) {
+        Seller.logoutSession(currentSeller.getSellerId());
     }
+    this.currentUser = null;
+    this.currentSeller = null;
+    this.selectedProduct = null;
+    cardLayout.show(container, "LOGIN");
+}
 
     public void showScreen(String screenName) {
         if ("HOME".equals(screenName)) {

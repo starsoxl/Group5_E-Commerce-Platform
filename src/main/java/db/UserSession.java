@@ -10,7 +10,7 @@ import model.Account;
 public class UserSession {
 
     // Exchange rate: 1 USD = 58.50 PHP
-    public static final double PHP_PER_USD = 58.50;
+    public double PHP_PER_USD = 58.50;
 
     // ==========================================
     // HASHMAP: USER SESSION MANAGEMENT
@@ -18,19 +18,17 @@ public class UserSession {
 
     // Key: User ID
     // Value: Account information
-    private static final HashMap<String, Account> activeSessions = new HashMap<String, Account>();
-
-    // Currently logged-in account
-    private static Account currentAccount;
+    private final HashMap<String, Account> activeSessions = new HashMap<String, Account>();
+    private Account currentAccount;
 
     // ==========================================
     // EXISTING USER SESSION VARIABLES
     // ==========================================
 
-    private static ShippidieDAO.UserRecord currentUser;
-    private static ShippidieDAO.GeneralSettingsRecord generalSettings;
-    private static ShippidieDAO.ProductRecord selectedProduct;
-    private static final List<Runnable> settingsListeners = new ArrayList<Runnable>();
+    private ShippidieDAO.UserRecord currentUser;
+    private ShippidieDAO.GeneralSettingsRecord generalSettings;
+    private ShippidieDAO.ProductRecord selectedProduct;
+    private final List<Runnable> settingsListeners = new ArrayList<Runnable>();
 
     // ==========================================
     // HASHMAP OPERATIONS
@@ -39,7 +37,8 @@ public class UserSession {
     /**
      * Adds an authenticated account to the HashMap.
      */
-    public static void login(Account account) {
+    public void login(Account account) {
+
         if (account == null
                 || account.getUserId() == null
                 || account.getUserId().trim().isEmpty()) {
@@ -58,6 +57,7 @@ public class UserSession {
         // Retrieve corresponding database user
         try {
             String numericId = userId.replaceAll("[^0-9]", "");
+
             if (!numericId.isEmpty()) {
                 int id = Integer.parseInt(numericId);
                 currentUser = ShippidieDAO.getUserById(id);
@@ -68,65 +68,75 @@ public class UserSession {
         } catch (NumberFormatException e) {
             currentUser = null;
         }
+
         // Load user settings
         if (currentUser != null) {
             generalSettings = ShippidieDAO.getGeneralSettings(currentUser.userId);
         } else {
             generalSettings = new ShippidieDAO.GeneralSettingsRecord();
         }
+
         notifySettingsChanged();
     }
 
     /**
      * Retrieves an account using its User ID.
      */
-    public static Account getSession(String userId) {
+    public Account getSession(String userId) {
+
         if (userId == null) {
             return null;
-        } return activeSessions.get(userId.trim());
+        }
+
+        return activeSessions.get(userId.trim());
     }
 
     /**
      * Gets the currently logged-in account.
      */
-    public static Account getCurrentAccount() {
+    public Account getCurrentAccount() {
+
         if (currentAccount == null) {
             return null;
         }
+
         return activeSessions.get(currentAccount.getUserId());
     }
 
     /**
      * Checks if a user has an active session.
      */
-    public static boolean isLoggedIn(String userId) {
+    public boolean isLoggedIn(String userId) {
+
         if (userId == null) {
             return false;
         }
+
         return activeSessions.containsKey(userId.trim());
     }
 
     /**
      * Returns the total number of active sessions.
      */
-    public static int getActiveSessionCount() {
+    public int getActiveSessionCount() {
         return activeSessions.size();
     }
 
     /**
      * Removes a specific user session.
      */
-    public static void removeSession(String userId) {
+    public void removeSession(String userId) {
+
         if (userId == null) {
             return;
         }
+
         String key = userId.trim();
         activeSessions.remove(key);
 
         if (currentAccount != null && key.equals(currentAccount.getUserId())) {
             currentAccount = null;
             currentUser = null;
-
             generalSettings = new ShippidieDAO.GeneralSettingsRecord();
             selectedProduct = null;
             notifySettingsChanged();
@@ -140,14 +150,13 @@ public class UserSession {
     /**
      * Preserves the original UserRecord login method.
      */
-    public static void login(ShippidieDAO.UserRecord user) {
+    public void login(ShippidieDAO.UserRecord user) {
         if (user == null) {
             logout();
             return;
         }
 
         String userId = user.userIdStr;
-
         if (userId == null || userId.trim().isEmpty()) {
             userId = String.valueOf(user.userId);
         }
@@ -167,7 +176,6 @@ public class UserSession {
         currentUser = user;
 
         generalSettings = ShippidieDAO.getGeneralSettings(user.userId);
-
         notifySettingsChanged();
     }
 
@@ -179,7 +187,8 @@ public class UserSession {
      * Logs out the current account and removes
      * its session from the HashMap.
      */
-    public static void logout() {
+    public void logout() {
+
         if (currentAccount != null) {
             String userId = currentAccount.getUserId();
             activeSessions.remove(userId);
@@ -190,37 +199,38 @@ public class UserSession {
 
         generalSettings = new ShippidieDAO.GeneralSettingsRecord();
         selectedProduct = null;
-
         notifySettingsChanged();
     }
 
     // ==========================================
     // CURRENT USER INFORMATION
     // ==========================================
-    
-    public static ShippidieDAO.UserRecord getCurrentUser() {
+
+    public ShippidieDAO.UserRecord getCurrentUser() {
         return currentUser;
     }
 
-    public static void refreshCurrentUser() {
+    public void refreshCurrentUser() {
+
         if (currentUser != null) {
 
-            ShippidieDAO.UserRecord fresh =ShippidieDAO.getUserById(currentUser.userId);
-
+            ShippidieDAO.UserRecord fresh = ShippidieDAO.getUserById(currentUser.userId);
             if (fresh != null) {
                 currentUser = fresh;
             }
         }
     }
 
-    public static int getCurrentUserId() {
+    public int getCurrentUserId() {
         ShippidieDAO.UserRecord user = getCurrentUser();
         return (user != null) ? user.userId : -1;
     }
 
-    public static String getCurrentUserStringId() {
+    public String getCurrentUserStringId() {
         ShippidieDAO.UserRecord user = getCurrentUser();
-        if (user != null && user.userIdStr != null && !user.userIdStr.isEmpty()) {
+        if (user != null
+                && user.userIdStr != null
+                && !user.userIdStr.isEmpty()) {
 
             return user.userIdStr;
         }
@@ -232,7 +242,7 @@ public class UserSession {
     // GENERAL SETTINGS
     // ==========================================
 
-    public static ShippidieDAO.GeneralSettingsRecord getGeneralSettings() {
+    public ShippidieDAO.GeneralSettingsRecord getGeneralSettings() {
         if (generalSettings == null) {
             if (currentUser != null) {
                 generalSettings = ShippidieDAO.getGeneralSettings(currentUser.userId);
@@ -244,9 +254,8 @@ public class UserSession {
         return generalSettings;
     }
 
-    public static void setGeneralSettings(ShippidieDAO.GeneralSettingsRecord settings) {
+    public void setGeneralSettings(ShippidieDAO.GeneralSettingsRecord settings) {
         generalSettings = settings;
-
         notifySettingsChanged();
     }
 
@@ -254,17 +263,17 @@ public class UserSession {
     // CURRENCY SETTINGS
     // ==========================================
 
-    public static boolean isUsd() {
+    public boolean isUsd() {
 
-        ShippidieDAO.GeneralSettingsRecord gs =
-                getGeneralSettings();
+        ShippidieDAO.GeneralSettingsRecord gs = getGeneralSettings();
 
         return gs != null
                 && gs.currency != null
                 && gs.currency.contains("USD");
     }
 
-    public static double convertFromPhp(double phpAmount) {
+    public double convertFromPhp(double phpAmount) {
+
         if (isUsd()) {
             return Math.round((phpAmount / PHP_PER_USD) * 100.0) / 100.0;
         }
@@ -272,7 +281,8 @@ public class UserSession {
         return phpAmount;
     }
 
-    public static double convertToPhp(double displayAmount) {
+    public double convertToPhp(double displayAmount) {
+
         if (isUsd()) {
             return displayAmount * PHP_PER_USD;
         }
@@ -280,11 +290,12 @@ public class UserSession {
         return displayAmount;
     }
 
-    public static String getCurrencySymbol() {
+    public String getCurrencySymbol() {
         return isUsd() ? "$" : "₱";
     }
 
-    public static String formatPrice(double phpAmount) {
+    public String formatPrice(double phpAmount) {
+
         if (isUsd()) {
             double usd = phpAmount / PHP_PER_USD;
             return String.format("$%,.2f", usd);
@@ -301,11 +312,13 @@ public class UserSession {
     // SELECTED PRODUCT
     // ==========================================
 
-    public static ShippidieDAO.ProductRecord getSelectedProduct() {
+    public ShippidieDAO.ProductRecord getSelectedProduct() {
         return selectedProduct;
     }
 
-    public static void setSelectedProduct(ShippidieDAO.ProductRecord product) {
+    public void setSelectedProduct(
+            ShippidieDAO.ProductRecord product) {
+
         selectedProduct = product;
     }
 
@@ -313,14 +326,18 @@ public class UserSession {
     // SETTINGS LISTENERS
     // ==========================================
 
-    public static void addSettingsListener(Runnable r) {
+    public void addSettingsListener(Runnable r) {
+
         if (r != null && !settingsListeners.contains(r)) {
             settingsListeners.add(r);
         }
     }
 
-    public static void notifySettingsChanged() {
-        for (Runnable r : new ArrayList<Runnable>(settingsListeners)) {
+    public void notifySettingsChanged() {
+
+        for (Runnable r :
+                new ArrayList<Runnable>(settingsListeners)) {
+
             r.run();
         }
     }

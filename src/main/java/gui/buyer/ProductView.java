@@ -26,7 +26,6 @@ import javax.swing.SwingConstants;
 
 import db.DatabaseManager;
 import db.ShippidieDAO;
-import db.UserSession;
 import gui.MainFrame;
 import gui.seller.Product;
 
@@ -250,7 +249,9 @@ public class ProductView extends JPanel {
         mainContainer.add(addToCartBtn);
 
         addToCartBtn.addActionListener(e -> {
-            int userId = UserSession.getCurrentUserId();
+            int userId = (mainFrame != null)
+                ? mainFrame.getUserSession().getCurrentUserId()
+                : -1;
             if (userId <= 0) {
                 JOptionPane.showMessageDialog(this, "Please log in as a buyer to add items to your cart.", "Login Required", JOptionPane.WARNING_MESSAGE);
                 return;

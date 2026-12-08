@@ -41,6 +41,10 @@ public class MainFrame extends JFrame {
 
     private final List<Product> productCatalog = new ArrayList<>();
     private final OrderService orderService = new OrderService();
+
+    // User session object
+    private final UserSession userSession = new UserSession();
+    
     private Seller currentSeller;
     private Account currentUser;
     private Product selectedProduct;
@@ -90,18 +94,12 @@ public class MainFrame extends JFrame {
         }
     }
 
-    public List<Product> getProductCatalog() {
-        return productCatalog;
-    }
+    public List<Product> getProductCatalog() {return productCatalog;}
+    public OrderService getOrderService() {return orderService;}
+    public Seller getCurrentSeller() {return currentSeller;}
 
-    public OrderService getOrderService() {
-        return orderService;
-    }
-
-    public Seller getCurrentSeller() {
-        return currentSeller;
-    }
-
+    public UserSession getUserSession() {return userSession;}
+    
     public void setCurrentSeller(Seller seller) {
         this.currentSeller = seller;
         if (seller != null) {
@@ -109,13 +107,8 @@ public class MainFrame extends JFrame {
         }
     }
 
-    public Account getCurrentUser() {
-        return currentUser;
-    }
-
-    public Product getSelectedProduct() {
-        return selectedProduct;
-    }
+    public Account getCurrentUser() {return currentUser;}
+    public Product getSelectedProduct() {return selectedProduct;}
 
     public void setSelectedProduct(Product selectedProduct) {
         this.selectedProduct = selectedProduct;
@@ -155,23 +148,26 @@ public class MainFrame extends JFrame {
         container.repaint();
     }
 
+    
     public void onLoginSuccess(Account account) {
     this.currentUser = account;
     if (account == null) {
         return;
     }
+
     // Store authenticated account in HashMap
-    UserSession.login(account);
+    userSession.login(account);
     reloadProductCatalog();
     String role = account.getRole().toUpperCase();
-
+        
     if ("SELLER".equals(role)) {
         Seller seller = DatabaseManager.loadSellerByUser(account);
         setCurrentSeller(seller);
         showDynamicScreen("SELLER_CENTER", new SellerConfig(this));
+
     } else if ("ADMIN".equals(role)) {
-        showDynamicScreen("ADMIN", new Vouchers(this)
-        );
+        showDynamicScreen("ADMIN", new Vouchers(this));
+
     } else {
         refreshBuyerViews();
         cardLayout.show(container, "HOME");
@@ -180,8 +176,7 @@ public class MainFrame extends JFrame {
 
     public void logout() {
     // Remove account from HashMap
-    UserSession.logout();
-        
+    userSession.logout();
     // Remove seller session if applicable
     if (currentSeller != null) {
         Seller.logoutSession(currentSeller.getSellerId());

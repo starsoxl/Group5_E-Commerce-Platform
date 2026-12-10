@@ -9,12 +9,15 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 
+import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -31,6 +34,10 @@ public class BuyerHeader extends JPanel {
 
     private final MainFrame mainFrame;
     private JLabel leftTitleLabel;
+    private final JButton cartBtn;
+    private final JButton userBtn;
+    private final JButton gearBtn;
+    private final JButton backToAdminBtn;
 
     public BuyerHeader(MainFrame mainFrame) {
         this(mainFrame, false, null, null);
@@ -79,32 +86,73 @@ public class BuyerHeader extends JPanel {
         });
         add(brandTitle);
 
-        JButton cartBtn = createIconButton(new HeaderIcon(HeaderIcon.CART, 26, 24));
+        cartBtn = createIconButton(new HeaderIcon(HeaderIcon.CART, 26, 24));
         cartBtn.setBounds(1118, 24, 32, 32);
         cartBtn.addActionListener(e -> {
-            if (this.mainFrame != null) {
+            if (this.mainFrame != null && !isAdminUser()) {
                 this.mainFrame.showScreen("CART");
             }
         });
         add(cartBtn);
 
-        JButton userBtn = createIconButton(new HeaderIcon(HeaderIcon.USER, 24, 24));
+        userBtn = createIconButton(new HeaderIcon(HeaderIcon.USER, 24, 24));
         userBtn.setBounds(1168, 24, 32, 32);
         userBtn.addActionListener(e -> {
-            if (this.mainFrame != null) {
+            if (this.mainFrame != null && !isAdminUser()) {
                 this.mainFrame.showScreen("BUYER_SETTINGS");
             }
         });
         add(userBtn);
 
-        JButton gearBtn = createIconButton(new HeaderIcon(HeaderIcon.GEAR, 24, 24));
+        gearBtn = createIconButton(new HeaderIcon(HeaderIcon.GEAR, 24, 24));
         gearBtn.setBounds(1218, 24, 32, 32);
         gearBtn.addActionListener(e -> {
-            if (this.mainFrame != null) {
+            if (this.mainFrame != null && !isAdminUser()) {
                 this.mainFrame.showScreen("GENERAL_SETTINGS");
             }
         });
         add(gearBtn);
+
+        backToAdminBtn = new JButton("← Back to Admin Portal");
+        backToAdminBtn.setFont(new Font("Arial", Font.BOLD, 13));
+        backToAdminBtn.setBackground(MAROON);
+        backToAdminBtn.setForeground(WHITE);
+        backToAdminBtn.setFocusPainted(false);
+        backToAdminBtn.setBorder(BorderFactory.createEmptyBorder(6, 14, 6, 14));
+        backToAdminBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        backToAdminBtn.setBounds(1055, 22, 195, 36);
+        backToAdminBtn.addActionListener(e -> {
+            if (this.mainFrame != null) {
+                this.mainFrame.showScreen("ADMIN");
+            }
+        });
+        add(backToAdminBtn);
+
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                syncRoleControls();
+            }
+        });
+
+        syncRoleControls();
+    }
+
+    private boolean isAdminUser() {
+        return mainFrame != null
+                && mainFrame.getCurrentUser() != null
+                && "ADMIN".equalsIgnoreCase(mainFrame.getCurrentUser().getRole());
+    }
+
+    public final void syncRoleControls() {
+        boolean admin = isAdminUser();
+        cartBtn.setVisible(!admin);
+        cartBtn.setEnabled(!admin);
+        userBtn.setVisible(!admin);
+        userBtn.setEnabled(!admin);
+        gearBtn.setVisible(!admin);
+        gearBtn.setEnabled(!admin);
+        backToAdminBtn.setVisible(admin);
     }
 
     public void setLeftTitle(String text) {

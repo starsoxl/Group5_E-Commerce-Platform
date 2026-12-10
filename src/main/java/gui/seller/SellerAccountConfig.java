@@ -1,297 +1,171 @@
 package gui.seller;
 
-import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
-import java.util.LinkedList;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
-import javax.swing.ListSelectionModel;
-import javax.swing.border.EmptyBorder;
 
 import db.DatabaseManager;
+import db.IdGenerator;
 import gui.MainFrame;
-import model.Account;
 
+/** Seller profile form using absolute positioning as required by the project rules. */
 public class SellerAccountConfig extends JPanel implements ActionListener {
-
     private final MainFrame mainFrame;
     private Seller sellerProfile;
+    private final JTextField txtStoreName = new JTextField();
+    private final JTextField txtOwnerName = new JTextField();
+    private final JTextField txtEmail = new JTextField();
+    private final JTextField txtPhone = new JTextField();
+    private final JTextField txtAddress = new JTextField();
+    private final DefaultListModel<String> accountModel = new DefaultListModel<>();
+    private final JList<String> accountList = new JList<>(accountModel);
+    private final JButton btnSave = new JButton("Save Account");
+    private final JButton btnClear = new JButton("Clear Fields");
 
-    private JTextField txtStoreName, txtOwnerName, txtEmail;
-    private JTextField txtPhone, txtAddress;
-    private DefaultListModel<String> accountModel;
-    private JList<String> accountList;
-    private JButton btnSave, btnClear;
-    private LinkedList<String> accountListData;
-    private Color bgColor = new Color(222, 213, 191);
-
-    public SellerAccountConfig() {
-        this(null);
-    }
+    public SellerAccountConfig() { this(null); }
 
     public SellerAccountConfig(MainFrame mainFrame) {
         this.mainFrame = mainFrame;
-
-        setLayout(new BorderLayout(15, 15));
-        setBackground(bgColor);
-        setBorder(new EmptyBorder(24, 30, 24, 30));
+        setLayout(null);
+        setBackground(new Color(222, 213, 191));
 
         JLabel lblTitle = new JLabel("Seller Account Configuration");
-        lblTitle.setFont(new Font("Arial", Font.BOLD, 25));
+        lblTitle.setFont(new Font("Arial", Font.BOLD, 24));
+        lblTitle.setForeground(new Color(114, 42, 53));
+        lblTitle.setBounds(25, 20, 500, 35);
+        add(lblTitle);
 
-        JLabel lblSubtitle = new JLabel("Manage your shop information and seller details.");
-        lblSubtitle.setFont(new Font("Arial", Font.PLAIN, 14));
+        addField("Store Name", txtStoreName, 25, 90);
+        addField("Owner Name", txtOwnerName, 25, 150);
+        addField("Email Address", txtEmail, 25, 210);
+        addField("Mobile Number (09XXXXXXXXX)", txtPhone, 25, 270);
+        addField("Store Address", txtAddress, 25, 330);
 
-        JPanel heading = new JPanel();
-        heading.setOpaque(false);
-        heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
+        btnSave.setBounds(25, 405, 150, 38);
+        btnSave.setBackground(new Color(114, 42, 53));
+        btnSave.setForeground(Color.WHITE);
+        btnSave.setFocusPainted(false);
+        add(btnSave);
 
-        heading.add(lblTitle);
-        heading.add(Box.createVerticalStrut(6));
-        heading.add(lblSubtitle);
-        add(heading, BorderLayout.NORTH);
+        btnClear.setBounds(185, 405, 150, 38);
+        btnClear.setFocusPainted(false);
+        add(btnClear);
 
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(Color.WHITE);
-        form.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(225, 230, 238)),
-                new EmptyBorder(24, 26, 24, 26)
-        ));
+        JLabel lblSummary = new JLabel("Account Summary");
+        lblSummary.setFont(new Font("Arial", Font.BOLD, 18));
+        lblSummary.setBounds(390, 90, 350, 25);
+        add(lblSummary);
 
-        txtStoreName = new JTextField(25);
-        txtOwnerName = new JTextField(25);
-        txtEmail = new JTextField(25);
-        txtPhone = new JTextField(25);
-        txtAddress = new JTextField(25);
+        JScrollPane summaryScroll = new JScrollPane(accountList);
+        summaryScroll.setBounds(390, 125, 390, 300);
+        add(summaryScroll);
 
-        accountListData = new LinkedList<>();
-        accountModel = new DefaultListModel<>();
-        accountList = new JList<>(accountModel);
-        accountList.setFont(new Font("Arial", Font.PLAIN, 13));
-        accountList.setBackground(Color.WHITE);
-        accountList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        accountList.setVisibleRowCount(6);
-
-        int row = 0;
-
-        addField(form, row++, "Store Name", txtStoreName);
-        addField(form, row++, "Seller / Owner Name", txtOwnerName);
-        addField(form, row++, "E-mail Address", txtEmail);
-        addField(form, row++, "Mobile Number", txtPhone);
-        addField(form, row++, "Store Address", txtAddress);
-        addField(form, row++, "Seller Account Information", new JScrollPane(accountList));
-
-        JScrollPane formScroll = new JScrollPane(form);
-        formScroll.setBorder(null);
-        formScroll.getViewport().setBackground(bgColor);
-
-        add(formScroll, BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        actions.setOpaque(false);
-
-        btnClear = new JButton("Clear");
-        btnSave = new JButton("Save Changes");
-
-        styleButton(btnClear, new Color(230, 234, 241), new Color(45, 55, 72));
-        styleButton(btnSave, new Color(230, 234, 241), new Color(45, 55, 72));
-
-        btnClear.addActionListener(this);
         btnSave.addActionListener(this);
-
-        actions.add(btnClear);
-        actions.add(btnSave);
-
-        add(actions, BorderLayout.SOUTH);
-
-        accountList.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                int selected = accountList.getSelectedIndex();
-                if (selected != -1) {
-                    String selectedInfo = accountListData.get(selected);
-                    String[] details = selectedInfo.split(": ", 2);
-                    if (details.length == 2) {
-                        if (selected == 0) {
-                            txtStoreName.setText(details[1]);
-                        } else if (selected == 1) {
-                            txtOwnerName.setText(details[1]);
-                        } else if (selected == 2) {
-                            txtEmail.setText(details[1]);
-                        } else if (selected == 3) {
-                            txtPhone.setText(details[1]);
-                        } else if (selected == 4) {
-                            txtAddress.setText(details[1]);
-                        }
-                    }
-                }
-            }
-        });
-
-        loadInitialProfile();
+        btnClear.addActionListener(this);
+        loadCurrentSeller();
     }
 
-    private void loadInitialProfile() {
-        if (mainFrame == null) {
-            return;
-        }
-        Seller existingSeller = (Seller) mainFrame.getCurrentSeller();
-        Account currentUser = mainFrame.getCurrentUser();
+    private void addField(String label, JTextField field, int x, int y) {
+        JLabel lbl = new JLabel(label);
+        lbl.setBounds(x, y, 320, 20);
+        add(lbl);
+        field.setBounds(x, y + 23, 320, 29);
+        add(field);
+    }
 
+    public void loadCurrentSeller() {
+        if (mainFrame == null) return;
+        Seller existingSeller = mainFrame.getCurrentSeller();
+        if (existingSeller == null && mainFrame.getCurrentUser() != null) {
+            existingSeller = DatabaseManager.loadSellerByUser(mainFrame.getCurrentUser());
+            if (existingSeller != null) mainFrame.setCurrentSeller(existingSeller);
+        }
         if (existingSeller != null) {
-            this.sellerProfile = existingSeller;
-            String emailVal = existingSeller.getEmail();
-            if ((emailVal == null || emailVal.trim().isEmpty()) && currentUser != null) {
-                emailVal = currentUser.getEmail();
-            }
+            sellerProfile = existingSeller;
             txtStoreName.setText(existingSeller.getStoreName());
             txtOwnerName.setText(existingSeller.getOwnerName());
-            txtEmail.setText(emailVal);
+            txtEmail.setText(existingSeller.getEmail());
             txtPhone.setText(existingSeller.getPhone());
             txtAddress.setText(existingSeller.getAddress());
-            refreshSummaryList(existingSeller.getStoreName(), existingSeller.getOwnerName(),
-                    emailVal, existingSeller.getPhone(), existingSeller.getAddress());
-        } else if (currentUser != null) {
-            txtStoreName.setText("");
-            txtOwnerName.setText(currentUser.getFullName());
-            txtEmail.setText(currentUser.getEmail());
-            txtPhone.setText(currentUser.getPhone());
-            txtAddress.setText(currentUser.getAddress());
+            refreshSummaryList();
+        } else if (mainFrame.getCurrentUser() != null) {
+            txtOwnerName.setText(mainFrame.getCurrentUser().getFullName());
+            txtEmail.setText(mainFrame.getCurrentUser().getEmail());
+            txtPhone.setText(mainFrame.getCurrentUser().getPhone());
+            txtAddress.setText(mainFrame.getCurrentUser().getAddress());
         }
     }
 
-    private void refreshSummaryList(String storeName, String ownerName, String email, String phone, String address) {
-        accountListData.clear();
-        accountListData.add("STORE NAME: " + storeName);
-        accountListData.add("OWNER NAME: " + ownerName);
-        accountListData.add("EMAIL: " + email);
-        accountListData.add("MOBILE NUMBER: " + phone);
-        accountListData.add("STORE ADDRESS: " + address);
-
+    private void refreshSummaryList() {
         accountModel.clear();
-        for (String account : accountListData) {
-            accountModel.addElement(account);
-        }
-    }
-
-    private void addField(JPanel panel, int row, String label, JComponent field) {
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(8, 8, 8, 8);
-        c.anchor = GridBagConstraints.NORTHWEST;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.gridx = 0;
-        c.gridy = row;
-        c.weightx = 0;
-
-        JLabel lbl = new JLabel(label);
-        lbl.setFont(new Font("Arial", Font.BOLD, 13));
-
-        panel.add(lbl, c);
-
-        c.gridx = 1;
-        c.weightx = 1;
-
-        if (field instanceof JScrollPane) {
-            c.ipady = 90;
-        }
-
-        panel.add(field, c);
-    }
-
-    private void styleButton(JButton button, Color background, Color foreground) {
-        button.setFont(new Font("Arial", Font.BOLD, 13));
-        button.setBackground(background);
-        button.setForeground(foreground);
-        button.setFocusPainted(false);
-        button.setBorder(new EmptyBorder(10, 18, 10, 18));
+        accountModel.addElement("SELLER ID: " + (sellerProfile != null ? sellerProfile.getSellerId() : "Unassigned"));
+        accountModel.addElement("STORE NAME: " + txtStoreName.getText());
+        accountModel.addElement("OWNER NAME: " + txtOwnerName.getText());
+        accountModel.addElement("EMAIL: " + txtEmail.getText());
+        accountModel.addElement("MOBILE NUMBER: " + txtPhone.getText());
+        accountModel.addElement("STORE ADDRESS: " + txtAddress.getText());
     }
 
     @Override
-    public void actionPerformed(ActionEvent e) {
-        if (e.getSource() == btnSave) {
-            String storeName = txtStoreName.getText().trim();
-            String ownerName = txtOwnerName.getText().trim();
-            String email = txtEmail.getText().trim();
-            String phone = txtPhone.getText().trim();
-            String address = txtAddress.getText().trim();
-
-            if (storeName.isEmpty()
-                    || ownerName.isEmpty()
-                    || email.isEmpty()
-                    || phone.isEmpty()
-                    || address.isEmpty()) {
-
-                JOptionPane.showMessageDialog(this,
-                        "Please complete all fields!",
-                        "Missing Information",
-                        JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-
-            Account currentUser = (mainFrame != null) ? mainFrame.getCurrentUser() : null;
-            Seller existingSeller = (mainFrame != null) ? (Seller) mainFrame.getCurrentSeller() : null;
-            String sellerId = (existingSeller != null && existingSeller.getSellerId() != null)
-                    ? existingSeller.getSellerId()
-                    : "SLR-" + (System.currentTimeMillis() % 100000);
-            String userId = (currentUser != null) ? currentUser.getUserId() : null;
-
-            try {
-                DatabaseManager.saveSellerForUser(sellerId, userId, storeName, ownerName, email, phone, address);
-
-                if (sellerProfile == null) {
-                    sellerProfile = new Seller(sellerId, storeName, ownerName, email, phone, address);
-                } else {
-                    sellerProfile.updateProfile(storeName, ownerName, email, phone, address);
-                }
-
-                if (mainFrame != null) {
-                    mainFrame.setCurrentSeller(sellerProfile);
-                }
-
-                refreshSummaryList(storeName, ownerName, email, phone, address);
-
-                JOptionPane.showMessageDialog(this,
-                        "Seller account information saved successfully!",
-                        "Success",
-                        JOptionPane.INFORMATION_MESSAGE);
-            } catch (SQLException ex) {
-                JOptionPane.showMessageDialog(this,
-                        "Database error: " + ex.getMessage(),
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE);
-            }
-
-        } else if (e.getSource() == btnClear) {
+    public void actionPerformed(ActionEvent event) {
+        if (event.getSource() == btnClear) {
             txtStoreName.setText("");
             txtOwnerName.setText("");
             txtEmail.setText("");
             txtPhone.setText("");
             txtAddress.setText("");
-
-            accountListData.clear();
             accountModel.clear();
-            accountList.clearSelection();
+            return;
+        }
 
-            JOptionPane.showMessageDialog(this,
-                    "All fields have been cleared!");
+        String storeName = txtStoreName.getText().trim();
+        String ownerName = txtOwnerName.getText().trim();
+        String email = txtEmail.getText().trim();
+        String cleanPhone = txtPhone.getText().replaceAll("[\\s-]", "");
+        String address = txtAddress.getText().trim();
+
+        if (storeName.isEmpty() || ownerName.isEmpty() || email.isEmpty() || cleanPhone.isEmpty() || address.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Please complete all fields.", "Missing Information", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (!email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            JOptionPane.showMessageDialog(this, "Please enter a valid email address.", "Invalid Email", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (!cleanPhone.matches("^09\\d{9}$")) {
+            JOptionPane.showMessageDialog(this, "Mobile number must be 11 digits starting with 09 (e.g., 09171234567).",
+                    "Invalid Mobile Number", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String sellerId = sellerProfile == null ? IdGenerator.nextSellerId() : sellerProfile.getSellerId();
+        String userId = mainFrame != null && mainFrame.getCurrentUser() != null ? mainFrame.getCurrentUser().getUserId() : null;
+        try {
+            DatabaseManager.saveSellerForUser(sellerId, userId, storeName, ownerName, email, cleanPhone, address);
+            if (sellerProfile == null) {
+                sellerProfile = new Seller(sellerId, storeName, ownerName, email, cleanPhone, address);
+            } else {
+                sellerProfile.updateProfile(storeName, ownerName, email, cleanPhone, address);
+            }
+            if (mainFrame != null) {
+                mainFrame.setCurrentSeller(sellerProfile);
+            }
+            txtPhone.setText(cleanPhone);
+            refreshSummaryList();
+            JOptionPane.showMessageDialog(this, "Seller account information saved.");
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Unable to Save", JOptionPane.ERROR_MESSAGE);
         }
     }
 }

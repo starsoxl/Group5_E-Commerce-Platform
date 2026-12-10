@@ -1,133 +1,75 @@
 package db;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+
+import model.Account;
 
 public class UserSession {
+    // Non-static HashMap storing active session state
+    private final Map<String, Account> activeAccounts = new HashMap<>();
+    private final Map<String, ShippidieDAO.UserRecord> activeRecords = new HashMap<>();
+    private static final String ACTIVE_KEY = "CURRENT_USER";
 
-    // Exchange rate: 1 USD = 58.50 PHP
-    public static final double PHP_PER_USD = 58.50;
+    public double PHP_PER_USD = 58.0;
 
-    private static ShippidieDAO.UserRecord currentUser;
-    private static ShippidieDAO.GeneralSettingsRecord generalSettings;
-    private static ShippidieDAO.ProductRecord selectedProduct;
-    private static final List<Runnable> settingsListeners = new ArrayList<>();
+    public void login(Account account) {
+        if (account == null) return;
+        activeAccounts.put(ACTIVE_KEY, account);
+        activeAccounts.put(account.getUserId(), account);
 
-    public static void login(ShippidieDAO.UserRecord user) {
-        currentUser = user;
-        if (user != null) {
-            generalSettings = ShippidieDAO.getGeneralSettings(user.userId);
-        } else {
-            generalSettings = new ShippidieDAO.GeneralSettingsRecord();
-        }
-        notifySettingsChanged();
-    }
-
-    public static void logout() {
-        currentUser = null;
-        generalSettings = new ShippidieDAO.GeneralSettingsRecord();
-        selectedProduct = null;
-    }
-
-    public static ShippidieDAO.UserRecord getCurrentUser() {
-        if (currentUser == null) {
-            // Fallback to buyer@shippidie.com if opened directly without login screen
-            currentUser = ShippidieDAO.getUserByEmail("buyer@shippidie.com");
-            if (currentUser != null) {
-                generalSettings = ShippidieDAO.getGeneralSettings(currentUser.userId);
-            }
-        }
-        return currentUser;
-    }
-
-    public static void refreshCurrentUser() {
-        if (currentUser != null) {
-            ShippidieDAO.UserRecord fresh = ShippidieDAO.getUserById(currentUser.userId);
-            if (fresh != null) {
-                currentUser = fresh;
-            }
+        ShippidieDAO.registerInMemoryUser(
+                account.getUserId(), account.getFullName(), account.getEmail(), account.getRole());
+        ShippidieDAO.UserRecord record = ShippidieDAO.getUserByEmail(account.getEmail());
+        if (record != null) {
+            activeRecords.put(ACTIVE_KEY, record);
         }
     }
 
-    public static int getCurrentUserId() {
-        ShippidieDAO.UserRecord u = getCurrentUser();
-        return (u != null) ? u.userId : 2;
-    }
-
-    /**
-     * Returns the string-based user ID (e.g. "USR-001") matching the database schema.
-     */
-    public static String getCurrentUserStringId() {
-        ShippidieDAO.UserRecord u = getCurrentUser();
-        if (u != null && u.userIdStr != null && !u.userIdStr.isEmpty()) {
-            return u.userIdStr;
+    public void login(ShippidieDAO.UserRecord record) {
+        if (record == null) return;
+        activeRecords.put(ACTIVE_KEY, record);
+        String formattedId = (record.userIdStr != null && !record.userIdStr.isEmpty())
+                ? record.userIdStr
+                : "USR-00" + record.userId;
+        Account acc = DatabaseManager.loadAccountById(formattedId);
+        if (acc == null) {
+            acc = new Account(formattedId, record.fullName, record.email, record.role, record.phone, "");
         }
-        return "USR-001";
+        activeAccounts.put(ACTIVE_KEY, acc);
+        activeAccounts.put(acc.getUserId(), acc);
     }
 
-    public static ShippidieDAO.GeneralSettingsRecord getGeneralSettings() {
-        if (generalSettings == null) {
-            generalSettings = ShippidieDAO.getGeneralSettings(getCurrentUserId());
+    public Account getCurrentAccount() {
+        return activeAccounts.get(ACTIVE_KEY);
+    }
+
+    public ShippidieDAO.UserRecord getCurrentUser() {
+        return activeRecords.get(ACTIVE_KEY);
+    }
+
+    public int getUserId() {
+        ShippidieDAO.UserRecord rec = activeRecords.get(ACTIVE_KEY);
+        if (rec != null && rec.userId > 0) return rec.userId;
+        Account acc = activeAccounts.get(ACTIVE_KEY);
+        if (acc != null) {
+            try { return Integer.parseInt(acc.getUserId().replaceAll("[^0-9]", "")); }
+            catch (NumberFormatException ignored) { }
         }
-        return generalSettings;
+        return 0;
     }
 
-    public static void setGeneralSettings(ShippidieDAO.GeneralSettingsRecord settings) {
-        generalSettings = settings;
-        notifySettingsChanged();
+    public String getUserIdString() {
+        Account acc = activeAccounts.get(ACTIVE_KEY);
+        return acc != null ? acc.getUserId() : "";
     }
 
-    public static boolean isUsd() {
-        ShippidieDAO.GeneralSettingsRecord gs = getGeneralSettings();
-        return gs != null && gs.currency != null && gs.currency.contains("USD");
+    public boolean isLoggedIn() {
+        return activeAccounts.containsKey(ACTIVE_KEY) || activeRecords.containsKey(ACTIVE_KEY);
     }
 
-    public static double convertFromPhp(double phpAmount) {
-        if (isUsd()) {
-            return Math.round((phpAmount / PHP_PER_USD) * 100.0) / 100.0;
-        }
-        return phpAmount;
-    }
-
-    public static double convertToPhp(double displayAmount) {
-        if (isUsd()) {
-            return displayAmount * PHP_PER_USD;
-        }
-        return displayAmount;
-    }
-
-    public static String getCurrencySymbol() {
-        return isUsd() ? "$" : "₱";
-    }
-
-    public static String formatPrice(double phpAmount) {
-        if (isUsd()) {
-            double usd = phpAmount / PHP_PER_USD;
-            return String.format("$%,.2f", usd);
-        }
-        if (phpAmount == Math.floor(phpAmount)) {
-            return String.format("₱%,.0f", phpAmount);
-        }
-        return String.format("₱%,.2f", phpAmount);
-    }
-
-    public static ShippidieDAO.ProductRecord getSelectedProduct() {
-        return selectedProduct;
-    }
-
-    public static void setSelectedProduct(ShippidieDAO.ProductRecord product) {
-        selectedProduct = product;
-    }
-
-    public static void addSettingsListener(Runnable r) {
-        if (r != null && !settingsListeners.contains(r)) {
-            settingsListeners.add(r);
-        }
-    }
-
-    public static void notifySettingsChanged() {
-        for (Runnable r : new ArrayList<>(settingsListeners)) {
-            r.run();
-        }
+    public void logout() {
+        activeAccounts.clear();
+        activeRecords.clear();
     }
 }

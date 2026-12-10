@@ -59,8 +59,8 @@ public class LoginGUI extends JPanel implements ActionListener {
         title.setBounds(205, 35, 150, 45);
         panel.add(title);
 
-        emailLabel = new JLabel("E-mail");
-        emailLabel.setBounds(47, 120, 100, 20);
+        emailLabel = new JLabel("Email Address or Username");
+        emailLabel.setBounds(47, 120, 260, 20);
         panel.add(emailLabel);
 
         email = new JTextField();
@@ -103,14 +103,14 @@ public class LoginGUI extends JPanel implements ActionListener {
             String userPass = new String(password.getPassword());
 
             if (userEmail.isEmpty() || userPass.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please enter your Email and Password!", "Error!", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Please enter your Email/Username and Password!", "Error!", JOptionPane.ERROR_MESSAGE);
                 return;
             }
 
             try {
                 Account account = DatabaseManager.authenticateUser(userEmail, userPass);
                 if (account == null) {
-                    JOptionPane.showMessageDialog(this, "Invalid email or password!", "Login Failed", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, "Invalid username/email or password!", "Login Failed", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
                 email.setText("");

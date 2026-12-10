@@ -1,6 +1,5 @@
 package gui.buyer;
 
-
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.*;
@@ -13,17 +12,16 @@ import javax.swing.*;
 import javax.swing.plaf.basic.BasicButtonUI;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
+import db.DatabaseManager;
 import db.ImageLoader;
 import db.ShippidieDAO;
-import db.UserSession;
 import gui.MainFrame;
+import gui.seller.Product;
 
 public class cartcode extends JPanel implements ActionListener {
 
     private final MainFrame mainFrame;
 
-
-    
     // ---------- colors
     private Color bg = new Color(255, 253, 247);
     private Color beige = new Color(240, 234, 220);
@@ -118,24 +116,24 @@ public class cartcode extends JPanel implements ActionListener {
         vouchers.setBounds(338, 31, 130, 39);
         bottombar.add(vouchers);
 
-        totalcount = new JLabel("Total (0):");
+        totalcount = new JLabel("Total (0):", SwingConstants.RIGHT);
         totalcount.setFont(new Font("SansSerif", Font.PLAIN, 14));
-        totalcount.setBounds(739, 31, 91, 21);
+        totalcount.setBounds(650, 31, 95, 21);
         bottombar.add(totalcount);
 
-        totalamount = new JLabel(UserSession.formatPrice(0));
-        totalamount.setFont(new Font("SansSerif", Font.BOLD, 31));
-        totalamount.setBounds(821, 18, 150, 47);
+        totalamount = new JLabel(formatMoney(0), SwingConstants.LEFT);
+        totalamount.setFont(new Font("SansSerif", Font.BOLD, 28));
+        totalamount.setBounds(752, 18, 225, 47);
         bottombar.add(totalamount);
 
-        saved = new JLabel("Saved");
+        saved = new JLabel("Saved", SwingConstants.RIGHT);
         saved.setFont(new Font("SansSerif", Font.BOLD, 12));
-        saved.setBounds(803, 65, 52, 18);
+        saved.setBounds(693, 65, 52, 18);
         bottombar.add(saved);
 
-        savedamount = new JLabel(UserSession.formatPrice(0));
+        savedamount = new JLabel(formatMoney(0), SwingConstants.LEFT);
         savedamount.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        savedamount.setBounds(872, 65, 91, 18);
+        savedamount.setBounds(752, 65, 140, 18);
         bottombar.add(savedamount);
 
         checkout = new JButton("Check Out");
@@ -225,11 +223,6 @@ public class cartcode extends JPanel implements ActionListener {
         vouchers.addActionListener(this);
         checkout.addActionListener(this);
 
-        UserSession.addSettingsListener(() -> {
-            showItems();
-            updateTotals();
-        });
-
         // FORCE reload immediately on construction so items populate right away
         reloadFromDatabase();
 
@@ -241,30 +234,61 @@ public class cartcode extends JPanel implements ActionListener {
         });
     }
 
+    private String getActiveUserId() {
+        if (mainFrame != null && mainFrame.getCurrentUser() != null) {
+            return mainFrame.getCurrentUser().getUserId();
+        }
+        return "";
+    }
+
+    private String formatMoney(double phpAmount) {
+        if (mainFrame != null) {
+            return mainFrame.formatPrice(phpAmount);
+        }
+        return String.format("PHP %.2f", phpAmount);
+    }
+
+    private String resolveStoreName(ShippidieDAO.CartRow r) {
+        if (r.sellerName != null && !r.sellerName.trim().isEmpty()) {
+            return r.sellerName.trim();
+        }
+        Product prod = DatabaseManager.loadProductById(r.productId);
+        if (prod != null && prod.getSellerId() != null && !prod.getSellerId().trim().isEmpty()) {
+            gui.seller.Seller dbSeller = DatabaseManager.loadSeller(prod.getSellerId());
+            if (dbSeller != null && dbSeller.getStoreName() != null && !dbSeller.getStoreName().trim().isEmpty()) {
+                return dbSeller.getStoreName().trim();
+            }
+        }
+        return "Shippidie Store";
+    }
+
     public void reloadFromDatabase() {
-        int userId = UserSession.getCurrentUserId();
+        String userId = getActiveUserId();
         sellers.clear();
 
-        List<ShippidieDAO.CartRow> dbRows = ShippidieDAO.getCartItems(userId);
-        Map<String, Seller> grouped = new LinkedHashMap<>();
-        for (ShippidieDAO.CartRow r : dbRows) {
-            Seller seller = grouped.computeIfAbsent(r.sellerName, Seller::new);
-            CartItem item = new CartItem(
-                    r.cartItemId,
-                    Integer.parseInt(r.productId.replaceAll("[^0-9]", "")),
-                    r.productName,
-                    r.category,
-                    r.selectedVariation,
-                    r.availableColors,
-                    r.mainImagePath,
-                    r.pricePhp,
-                    r.stock,
-                    r.quantity,
-                    r.selected
-            );
-            seller.items.add(item);
+        if (!userId.isEmpty()) {
+            List<ShippidieDAO.CartRow> dbRows = ShippidieDAO.getCartItems(userId);
+            Map<String, Seller> grouped = new LinkedHashMap<>();
+            for (ShippidieDAO.CartRow r : dbRows) {
+                String storeName = resolveStoreName(r);
+                Seller seller = grouped.computeIfAbsent(storeName, Seller::new);
+                CartItem item = new CartItem(
+                        r.cartItemId,
+                        r.productId,
+                        r.productName,
+                        r.category,
+                        r.selectedVariation,
+                        r.availableColors,
+                        r.mainImagePath,
+                        r.pricePhp,
+                        r.stock,
+                        r.quantity,
+                        r.selected
+                );
+                seller.items.add(item);
+            }
+            sellers.addAll(grouped.values());
         }
-        sellers.addAll(grouped.values());
 
         // Load admin-configured vouchers from DB
         voucherList.clear();
@@ -321,7 +345,8 @@ public class cartcode extends JPanel implements ActionListener {
 
             JLabel sname = new JLabel(s.name);
             sname.setFont(new Font("SansSerif", Font.BOLD, 21));
-            sname.setBounds(90, y0 + 24, 320, 31);
+            sname.setForeground(new Color(45, 40, 30));
+            sname.setBounds(90, y0 + 24, 480, 31);
             content.add(sname);
 
             JPanel line = new JPanel();
@@ -369,9 +394,9 @@ public class cartcode extends JPanel implements ActionListener {
                 varlbl.setBounds(393, cy - 8, 95, 18);
                 content.add(varlbl);
 
-                JLabel unit = new JLabel(UserSession.formatPrice(it.pricePhp), SwingConstants.CENTER);
+                JLabel unit = new JLabel(formatMoney(it.pricePhp), SwingConstants.CENTER);
                 unit.setFont(new Font("SansSerif", Font.PLAIN, 16));
-                unit.setBounds(575, cy - 12, 104, 24);
+                unit.setBounds(560, cy - 12, 134, 24);
                 content.add(unit);
 
                 JPanel qp = new QtyPanel();
@@ -395,9 +420,9 @@ public class cartcode extends JPanel implements ActionListener {
                 plus.addActionListener(this);
                 qp.add(plus);
 
-                JLabel tot = new JLabel(UserSession.formatPrice(it.totalPhp()), SwingConstants.CENTER);
+                JLabel tot = new JLabel(formatMoney(it.totalPhp()), SwingConstants.CENTER);
                 tot.setFont(new Font("SansSerif", Font.PLAIN, 16));
-                tot.setBounds(935, cy - 12, 104, 24);
+                tot.setBounds(920, cy - 12, 134, 24);
                 content.add(tot);
 
                 JButton trash = new JButton(new DrawIcon(5, 21, 24));
@@ -546,6 +571,15 @@ public class cartcode extends JPanel implements ActionListener {
             return;
         }
 
+        if (appliedVoucher != null && !isVoucherEligibleForSelectedItems(appliedVoucher)) {
+            String removedCode = appliedVoucher.code;
+            appliedVoucher = null;
+            updateTotals();
+            JOptionPane.showMessageDialog(this,
+                    "Voucher " + removedCode + " was removed because your selected items no longer meet its requirements.",
+                    "Voucher Removed", JOptionPane.WARNING_MESSAGE);
+        }
+
         if (mainFrame != null) {
             mainFrame.showDynamicScreen("CHECKOUT", new checkoutCode(mainFrame, this, picked, appliedVoucher));
         }
@@ -588,7 +622,7 @@ public class cartcode extends JPanel implements ActionListener {
             }
         }
         qtylabels.get(i).setText("" + it.qty);
-        totallabels.get(i).setText(UserSession.formatPrice(it.totalPhp()));
+        totallabels.get(i).setText(formatMoney(it.totalPhp()));
         updateTotals();
     }
 
@@ -601,7 +635,7 @@ public class cartcode extends JPanel implements ActionListener {
             }
         }
         qtylabels.get(i).setText("" + it.qty);
-        totallabels.get(i).setText(UserSession.formatPrice(it.totalPhp()));
+        totallabels.get(i).setText(formatMoney(it.totalPhp()));
         updateTotals();
     }
 
@@ -628,6 +662,59 @@ public class cartcode extends JPanel implements ActionListener {
         updateTotals();
     }
 
+    private double getSelectedSubtotalPhp() {
+        double sub = 0.0;
+        for (CartItem it : allitems) {
+            if (it.selected) {
+                sub += it.totalPhp();
+            }
+        }
+        return sub;
+    }
+
+    private double getEligibleSubtotalPhp(VoucherOption v) {
+        if (v == null) return 0.0;
+        String appCat = v.applicableCategory;
+        if (appCat == null || appCat.trim().isEmpty() || "ALL".equalsIgnoreCase(appCat.trim())) {
+            return getSelectedSubtotalPhp();
+        }
+        double eligible = 0.0;
+        for (CartItem it : allitems) {
+            if (it.selected && it.category != null && appCat.trim().equalsIgnoreCase(it.category.trim())) {
+                eligible += it.totalPhp();
+            }
+        }
+        return eligible;
+    }
+
+    private boolean isVoucherEligibleForSelectedItems(VoucherOption v) {
+        if (v == null) return true;
+        double eligibleSub = getEligibleSubtotalPhp(v);
+        return eligibleSub > 0.0 && eligibleSub >= v.minSpendPhp;
+    }
+
+    private String getVoucherIneligibilityReason(VoucherOption v) {
+        if (v == null) return "";
+        double selectedSub = getSelectedSubtotalPhp();
+        if (selectedSub <= 0.0) {
+            return "Please select at least one item in your cart before applying a voucher.";
+        }
+        String appCat = v.applicableCategory;
+        boolean categoryRestricted = appCat != null && !appCat.trim().isEmpty() && !"ALL".equalsIgnoreCase(appCat.trim());
+        double eligibleSub = getEligibleSubtotalPhp(v);
+        if (categoryRestricted && eligibleSub <= 0.0) {
+            return "Voucher " + v.code + " only applies to \"" + appCat + "\" items.";
+        }
+        if (eligibleSub < v.minSpendPhp) {
+            double needed = v.minSpendPhp - eligibleSub;
+            String scope = categoryRestricted ? " (" + appCat + " items)" : "";
+            return "Voucher " + v.code + " requires a minimum spend of " + formatMoney(v.minSpendPhp)
+                    + scope + ".\nCurrent eligible subtotal: " + formatMoney(eligibleSub)
+                    + " (add " + formatMoney(needed) + " more).";
+        }
+        return "";
+    }
+
     void updateTotals() {
         int count = allitems.size();
         int n = 0;
@@ -643,17 +730,25 @@ public class cartcode extends JPanel implements ActionListener {
             }
         }
 
-        double savePhp = computeVoucherDiscountPhp(appliedVoucher, subPhp, 59.0);
+        if (appliedVoucher != null && !isVoucherEligibleForSelectedItems(appliedVoucher)) {
+            appliedVoucher = null;
+            if (voucherPopover != null && voucherPopover.isVisible()) {
+                voucherPopover.openWithCurrentSelection(null);
+            }
+        }
+
+        double eligibleSubPhp = getEligibleSubtotalPhp(appliedVoucher);
+        double savePhp = computeVoucherDiscountPhp(appliedVoucher, eligibleSubPhp, 59.0);
 
         header.setLeftTitle("Cart (" + count + ")");
         totalcount.setText("Total (" + n + "):");
-        totalamount.setText(UserSession.formatPrice(Math.max(0, subPhp - savePhp)));
-        savedamount.setText(UserSession.formatPrice(savePhp));
+        totalamount.setText(formatMoney(Math.max(0, subPhp - savePhp)));
+        savedamount.setText(formatMoney(savePhp));
         selectall.setSelected(all && count > 0);
     }
 
-    public static double computeVoucherDiscountPhp(VoucherOption v, double subtotalPhp, double shippingFeePhp) {
-        if (v == null || subtotalPhp <= 0 || subtotalPhp < v.minSpendPhp) {
+    public static double computeVoucherDiscountPhp(VoucherOption v, double eligibleSubtotalPhp, double shippingFeePhp) {
+        if (v == null || eligibleSubtotalPhp <= 0 || eligibleSubtotalPhp < v.minSpendPhp) {
             return 0.0;
         }
         if ("Free Shipping".equalsIgnoreCase(v.category)) {
@@ -662,14 +757,14 @@ public class cartcode extends JPanel implements ActionListener {
         }
         double raw;
         if ("PERCENT".equalsIgnoreCase(v.discountType)) {
-            raw = subtotalPhp * (v.discountValue / 100.0);
+            raw = eligibleSubtotalPhp * (v.discountValue / 100.0);
         } else {
             raw = v.discountValue;
         }
         if (v.maxDiscountPhp > 0) {
             raw = Math.min(raw, v.maxDiscountPhp);
         }
-        return Math.min(subtotalPhp, raw);
+        return Math.min(eligibleSubtotalPhp, raw);
     }
 
     void flat(JButton b) {
@@ -683,7 +778,7 @@ public class cartcode extends JPanel implements ActionListener {
 
     static class CartItem {
         int cartItemId;
-        int productId;
+        String productId;
         String name, category, variation, imagePath;
         List<String> availableColors;
         double pricePhp;
@@ -691,18 +786,20 @@ public class cartcode extends JPanel implements ActionListener {
         int qty;
         boolean selected;
 
-        CartItem(int cartItemId, int productId, String n, String category, String v, List<String> colors,
-                 String imagePath, double p, int stock, int qty, boolean selected) {
+        CartItem(int cartItemId, String productId, String productName, String category, String selectedVariation,
+                 List<String> availableColors, String imagePath, double unitPricePhp, int availableStock,
+                 int quantity, boolean selected) {
             this.cartItemId = cartItemId;
             this.productId = productId;
-            this.name = n;
+            this.name = productName;
             this.category = category;
-            this.variation = v;
-            this.availableColors = (colors != null && !colors.isEmpty()) ? colors : List.of(v);
+            this.variation = selectedVariation;
+            this.availableColors = (availableColors != null && !availableColors.isEmpty())
+                    ? availableColors : List.of(selectedVariation);
             this.imagePath = imagePath;
-            this.pricePhp = p;
-            this.stock = stock;
-            this.qty = qty;
+            this.pricePhp = unitPricePhp;
+            this.stock = availableStock;
+            this.qty = quantity;
             this.selected = selected;
         }
 
@@ -845,6 +942,12 @@ public class cartcode extends JPanel implements ActionListener {
             applyBtn.setUI(new SimpleRoundButtonUI(yellow, yellow, 4));
             applyBtn.setBounds(286, 400, 86, 34);
             applyBtn.addActionListener(e -> {
+                if (pendingSelection != null && !isVoucherEligibleForSelectedItems(pendingSelection)) {
+                    JOptionPane.showMessageDialog(cartcode.this,
+                            getVoucherIneligibilityReason(pendingSelection),
+                            "Minimum Spend Not Met", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
                 appliedVoucher = pendingSelection;
                 updateTotals();
                 setVisible(false);
@@ -853,7 +956,7 @@ public class cartcode extends JPanel implements ActionListener {
         }
 
         void openWithCurrentSelection(VoucherOption current) {
-            this.pendingSelection = current;
+            this.pendingSelection = (current != null && isVoucherEligibleForSelectedItems(current)) ? current : null;
             codeField.setText("");
             rebuildVoucherCards();
             setVisible(true);
@@ -865,24 +968,33 @@ public class cartcode extends JPanel implements ActionListener {
 
             ShippidieDAO.VoucherRecord vr = ShippidieDAO.findVoucherByCode(raw);
             if (vr == null || !vr.isActive || vr.usedCount >= vr.usageLimit) {
-                JOptionPane.showMessageDialog(this,
+                JOptionPane.showMessageDialog(cartcode.this,
                         "Voucher code \"" + raw + "\" is invalid, inactive, or has reached its admin usage limit.",
                         "Invalid Voucher", JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
+            VoucherOption matched = null;
             for (VoucherOption v : voucherList) {
                 if (v.code.equalsIgnoreCase(vr.code)) {
-                    pendingSelection = v;
-                    codeField.setText("");
-                    rebuildVoucherCards();
-                    return;
+                    matched = v;
+                    break;
                 }
             }
+            if (matched == null) {
+                matched = VoucherOption.fromRecord(vr);
+                voucherList.add(matched);
+            }
 
-            VoucherOption found = VoucherOption.fromRecord(vr);
-            voucherList.add(found);
-            pendingSelection = found;
+            if (!isVoucherEligibleForSelectedItems(matched)) {
+                JOptionPane.showMessageDialog(cartcode.this,
+                        getVoucherIneligibilityReason(matched),
+                        "Minimum Spend Not Met", JOptionPane.WARNING_MESSAGE);
+                rebuildVoucherCards();
+                return;
+            }
+
+            pendingSelection = matched;
             codeField.setText("");
             rebuildVoucherCards();
         }
@@ -910,11 +1022,19 @@ public class cartcode extends JPanel implements ActionListener {
             int y = startY + 26;
             for (VoucherOption v : voucherList) {
                 if (!v.category.equalsIgnoreCase(categoryName)) continue;
-                VoucherTicketCard card = new VoucherTicketCard(v, pendingSelection != null && v.code.equalsIgnoreCase(pendingSelection.code));
+                boolean eligible = isVoucherEligibleForSelectedItems(v);
+                boolean isSelected = eligible && pendingSelection != null && v.code.equalsIgnoreCase(pendingSelection.code);
+                VoucherTicketCard card = new VoucherTicketCard(v, isSelected, eligible);
                 card.setBounds(4, y, 336, 82);
                 card.addMouseListener(new MouseAdapter() {
                     @Override
                     public void mouseClicked(MouseEvent e) {
+                        if (!isVoucherEligibleForSelectedItems(v)) {
+                            JOptionPane.showMessageDialog(cartcode.this,
+                                    getVoucherIneligibilityReason(v),
+                                    "Minimum Spend Not Met", JOptionPane.WARNING_MESSAGE);
+                            return;
+                        }
                         boolean same = pendingSelection != null && pendingSelection.code.equalsIgnoreCase(v.code);
                         pendingSelection = same ? null : v;
                         rebuildVoucherCards();
@@ -966,10 +1086,12 @@ public class cartcode extends JPanel implements ActionListener {
     class VoucherTicketCard extends JPanel {
         private final VoucherOption voucher;
         private final boolean selected;
+        private final boolean eligible;
 
-        VoucherTicketCard(VoucherOption voucher, boolean selected) {
+        VoucherTicketCard(VoucherOption voucher, boolean selected, boolean eligible) {
             this.voucher = voucher;
             this.selected = selected;
+            this.eligible = eligible;
             setLayout(null);
             setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -984,7 +1106,7 @@ public class cartcode extends JPanel implements ActionListener {
             int h = getHeight();
             int stubW = 116;
 
-            g2.setColor(ticketBeige);
+            g2.setColor(eligible ? ticketBeige : new Color(241, 239, 234));
             g2.fillRect(stubW, 0, w - stubW, h);
 
             Area stubArea = new Area(new Rectangle2D.Double(0, 0, stubW, h));
@@ -993,26 +1115,27 @@ public class cartcode extends JPanel implements ActionListener {
             for (int ny = 5; ny < h; ny += step) {
                 stubArea.subtract(new Area(new Ellipse2D.Double(-notchRadius, ny - notchRadius, notchRadius * 2, notchRadius * 2)));
             }
-            g2.setColor(ticketGray);
+            g2.setColor(eligible ? ticketGray : new Color(175, 175, 175));
             g2.fill(stubArea);
 
             g2.setColor(Color.WHITE);
             g2.setFont(new Font("SansSerif", Font.BOLD, 12));
             g2.drawString(voucher.code, 14, h / 2 + 4);
 
-            g2.setColor(new Color(20, 20, 20));
+            g2.setColor(eligible ? new Color(20, 20, 20) : new Color(135, 135, 135));
             g2.setFont(new Font("SansSerif", Font.BOLD, 12));
             g2.drawString(voucher.title, stubW + 12, 24);
 
             g2.setFont(new Font("SansSerif", Font.PLAIN, 10));
-            g2.drawString("Min. Spend " + UserSession.formatPrice(voucher.minSpendPhp), stubW + 12, 38);
+            String minLine = "Min. Spend " + formatMoney(voucher.minSpendPhp) + (eligible ? "" : " (Not met)");
+            g2.drawString(minLine, stubW + 12, 38);
 
-            g2.setColor(new Color(105, 105, 105));
+            g2.setColor(new Color(120, 120, 120));
             g2.drawString("Valid Until: " + voucher.validUntil, stubW + 12, h - 12);
 
             int rx = w - 24;
             int ry = (h - 13) / 2;
-            g2.setColor(Color.WHITE);
+            g2.setColor(eligible ? Color.WHITE : new Color(235, 235, 235));
             g2.fillOval(rx, ry, 13, 13);
             g2.setColor(selected ? new Color(60, 60, 60) : new Color(175, 175, 175));
             g2.drawOval(rx, ry, 13, 13);

@@ -10,7 +10,12 @@ import java.util.Map;
 public class Seller {
     private static final SessionManager SHARED_SESSIONS = new SessionManager();
 
-    private String sellerId, storeName, ownerName, email, phone, address;
+    private String sellerId;
+    private String storeName;
+    private String ownerName;
+    private String email;
+    private String phone;
+    private String address;
     private final List<Order> orderHistory = new ArrayList<Order>();
 
     public Seller(String sellerId, String storeName, String ownerName,
@@ -74,14 +79,14 @@ public class Seller {
 
 /** Customer account model retained for OrderService compatibility. */
 class User {
-    private final String id;
+    private final String userId;
     private String name;
     private String email;
     private final List<Order> orderHistory = new ArrayList<Order>();
 
-    public User(String id, String name, String email) {
-        if (id == null || id.trim().isEmpty()) throw new IllegalArgumentException("User ID is required.");
-        this.id = id.trim();
+    public User(String userId, String name, String email) {
+        if (userId == null || !userId.trim().matches("USR-\\d{3,}")) throw new IllegalArgumentException("User ID must use USR-### format.");
+        this.userId = userId.trim();
         updateProfile(name, email);
     }
 
@@ -96,7 +101,8 @@ class User {
         if (order != null) orderHistory.add(order);
     }
 
-    public String getId() { return id; }
+    public String getId() { return userId; }
+    public String getUserId() { return userId; }
     public String getName() { return name; }
     public String getEmail() { return email; }
     public List<Order> getOrderHistory() { return Collections.unmodifiableList(orderHistory); }

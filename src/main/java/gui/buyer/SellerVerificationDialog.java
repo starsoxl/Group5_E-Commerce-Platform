@@ -1,12 +1,7 @@
 package gui.buyer;
 
-import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Cursor;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.awt.Window;
 import java.sql.SQLException;
 import java.util.Random;
@@ -70,28 +65,23 @@ public class SellerVerificationDialog extends JDialog {
         setLocationRelativeTo(owner);
         setResizable(false);
 
-        JPanel root = new JPanel(new BorderLayout(0, 12));
+        JPanel root = new JPanel(null);
         root.setBackground(bgBeige);
         root.setBorder(new EmptyBorder(18, 22, 18, 22));
 
         JLabel lblHeader = new JLabel("Apply & Verify as a Shippidie Seller");
         lblHeader.setFont(new Font("Arial", Font.BOLD, 20));
         lblHeader.setForeground(maroon);
-        root.add(lblHeader, BorderLayout.NORTH);
+        lblHeader.setBounds(20, 12, 470, 30);
+        root.add(lblHeader);
 
-        JPanel form = new JPanel(new GridBagLayout());
+        JPanel form = new JPanel(null);
         form.setBackground(Color.WHITE);
-        form.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(220, 214, 200)),
-                new EmptyBorder(16, 18, 16, 18)
-        ));
-
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 6, 6, 6);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        form.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(220, 214, 200)), new EmptyBorder(12, 14, 12, 14)));
+        form.setBounds(18, 52, 466, 330);
+        root.add(form);
 
         Account user = (mainFrame != null) ? mainFrame.getCurrentUser() : null;
-
         String initOwner = (user != null && !user.getFullName().isEmpty()) ? user.getFullName() : defaultOwnerName;
         String initPhone = (user != null && !user.getPhone().isEmpty()) ? user.getPhone() : defaultPhone;
         String initAddr = (user != null && !user.getAddress().isEmpty()) ? user.getAddress() : defaultAddress;
@@ -103,86 +93,42 @@ public class SellerVerificationDialog extends JDialog {
         txtStoreAddress = new JTextField(initAddr != null ? initAddr : "");
         txtOtpInput = new JTextField();
 
-        int row = 0;
-        addFormRow(form, gbc, row++, "Your Account Password:", txtAccountPassword);
-        addFormRow(form, gbc, row++, "Proposed Store Name:", txtStoreName);
-        addFormRow(form, gbc, row++, "Owner Full Name:", txtOwnerName);
-        addFormRow(form, gbc, row++, "Mobile Number (SMS):", txtPhone);
-        addFormRow(form, gbc, row++, "Pickup / Store Address:", txtStoreAddress);
+        addFormRow(form, 0, "Your Account Password:", txtAccountPassword);
+        addFormRow(form, 1, "Proposed Store Name:", txtStoreName);
+        addFormRow(form, 2, "Owner Full Name:", txtOwnerName);
+        addFormRow(form, 3, "Mobile Number (09XXXXXXXXX):", txtPhone);
+        addFormRow(form, 4, "Pickup / Store Address:", txtStoreAddress);
 
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0.35;
-        JLabel lblOtp = new JLabel("SMS / OTP Code:");
-        lblOtp.setFont(new Font("Arial", Font.BOLD, 12));
-        form.add(lblOtp, gbc);
+        JLabel lblOtp = new JLabel("SMS / OTP Code:"); lblOtp.setFont(new Font("Arial", Font.BOLD, 12)); lblOtp.setBounds(12, 267, 150, 24); form.add(lblOtp);
+        txtOtpInput.setBounds(165, 267, 170, 28); form.add(txtOtpInput);
+        JButton btnSendOtp = new JButton("Send OTP"); btnSendOtp.setFont(new Font("Arial", Font.BOLD, 12)); btnSendOtp.setBackground(maroon); btnSendOtp.setForeground(Color.WHITE);
+        btnSendOtp.setBounds(342, 267, 108, 28); btnSendOtp.addActionListener(e -> handleSendOtp()); form.add(btnSendOtp);
 
-        JPanel otpRow = new JPanel(new BorderLayout(8, 0));
-        otpRow.setOpaque(false);
-        otpRow.add(txtOtpInput, BorderLayout.CENTER);
-
-        JButton btnSendOtp = new JButton("Send OTP");
-        btnSendOtp.setFont(new Font("Arial", Font.BOLD, 12));
-        btnSendOtp.setBackground(maroon);
-        btnSendOtp.setForeground(Color.WHITE);
-        btnSendOtp.setFocusPainted(false);
-        btnSendOtp.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btnSendOtp.addActionListener(e -> handleSendOtp());
-        otpRow.add(btnSendOtp, BorderLayout.EAST);
-
-        gbc.gridx = 1;
-        gbc.weightx = 0.65;
-        form.add(otpRow, gbc);
-
-        root.add(form, BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new BorderLayout(10, 0));
-        actions.setOpaque(false);
-
-        JButton btnCancel = new JButton("Cancel");
-        btnCancel.setFont(new Font("Arial", Font.BOLD, 13));
-        btnCancel.addActionListener(e -> dispose());
-
-        JButton btnVerify = new JButton("Verify & Become a Seller");
-        btnVerify.setFont(new Font("Arial", Font.BOLD, 13));
-        btnVerify.setBackground(gold);
-        btnVerify.setForeground(Color.BLACK);
-        btnVerify.setFocusPainted(false);
-        btnVerify.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btnVerify.addActionListener(e -> handleVerifyAndUpgrade());
-
-        actions.add(btnCancel, BorderLayout.WEST);
-        actions.add(btnVerify, BorderLayout.EAST);
-        root.add(actions, BorderLayout.SOUTH);
+        JButton btnCancel = new JButton("Cancel"); btnCancel.setFont(new Font("Arial", Font.BOLD, 13)); btnCancel.setBounds(205, 397, 105, 32); btnCancel.addActionListener(e -> dispose()); root.add(btnCancel);
+        JButton btnVerify = new JButton("Verify & Become a Seller"); btnVerify.setFont(new Font("Arial", Font.BOLD, 13)); btnVerify.setBackground(gold); btnVerify.setForeground(Color.BLACK);
+        btnVerify.setBounds(318, 397, 185, 32); btnVerify.addActionListener(e -> handleVerifyAndUpgrade()); root.add(btnVerify);
 
         setContentPane(root);
     }
 
-    private void addFormRow(JPanel panel, GridBagConstraints gbc, int row, String label, JTextField field) {
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0.35;
-        JLabel lbl = new JLabel(label);
-        lbl.setFont(new Font("Arial", Font.BOLD, 12));
-        panel.add(lbl, gbc);
-
-        gbc.gridx = 1;
-        gbc.weightx = 0.65;
-        panel.add(field, gbc);
+    private void addFormRow(JPanel panel, int row, String label, JTextField field) {
+        int y = 12 + row * 49;
+        JLabel lbl = new JLabel(label); lbl.setFont(new Font("Arial", Font.BOLD, 12)); lbl.setBounds(12, y, 150, 25); panel.add(lbl);
+        field.setBounds(165, y, 285, 28); panel.add(field);
     }
 
     private void handleSendOtp() {
-        String phone = txtPhone.getText().trim();
-        if (phone.isEmpty()) {
+        String phone = txtPhone.getText().replaceAll("[\\s-]", "");
+        if (!phone.matches("^09\\d{9}$")) {
             JOptionPane.showMessageDialog(this,
-                    "Please enter your mobile number first before requesting an OTP.",
-                    "Mobile Number Required",
+                    "Please enter a valid 11-digit Philippine mobile number starting with 09 (e.g., 09171234567).",
+                    "Invalid Mobile Number",
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
         generatedOtp = String.valueOf(100000 + new Random().nextInt(900000));
         JOptionPane.showMessageDialog(this,
-                "Shippiedie SMS Verification\n\n"
+                "Shippidie SMS Verification\n\n"
                 + "Your one-time verification code sent to " + phone + " is:\n\n"
                 + "        " + generatedOtp + "\n\n"
                 + "Enter this 6-digit code in the OTP field to complete verification.",
@@ -201,7 +147,7 @@ public class SellerVerificationDialog extends JDialog {
         String enteredPassword = new String(txtAccountPassword.getPassword());
         String storeName = txtStoreName.getText().trim();
         String ownerName = txtOwnerName.getText().trim();
-        String phone = txtPhone.getText().trim();
+        String phone = txtPhone.getText().replaceAll("[\\s-]", "");
         String address = txtStoreAddress.getText().trim();
         String enteredOtp = txtOtpInput.getText().trim();
 
@@ -209,6 +155,13 @@ public class SellerVerificationDialog extends JDialog {
                 || phone.isEmpty() || address.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Please fill out all fields including your account password.",
                     "Missing Fields", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        if (!phone.matches("^09\\d{9}$")) {
+            JOptionPane.showMessageDialog(this,
+                    "Mobile number must be 11 digits starting with 09 (e.g., 09171234567).",
+                    "Invalid Mobile Number", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -227,7 +180,7 @@ public class SellerVerificationDialog extends JDialog {
                 return;
             }
 
-            if (!generatedOtp.equals(enteredOtp)) {
+            if (!enteredOtp.matches("^\\d{6}$") || !generatedOtp.equals(enteredOtp)) {
                 JOptionPane.showMessageDialog(this, "Invalid OTP code. Please enter the 6-digit code shown in the OTP window.",
                         "OTP Mismatch", JOptionPane.ERROR_MESSAGE);
                 return;

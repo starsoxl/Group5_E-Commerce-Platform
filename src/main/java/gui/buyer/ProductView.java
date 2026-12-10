@@ -1,6 +1,6 @@
 package gui.buyer;
 
-import java.awt.BorderLayout;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -13,6 +13,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
@@ -25,8 +27,6 @@ import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 
 import db.DatabaseManager;
-import db.ShippidieDAO;
-import db.UserSession;
 import gui.MainFrame;
 import gui.seller.Product;
 
@@ -48,11 +48,11 @@ public class ProductView extends JPanel {
 
     // ---------- product view components
     private JPanel mainContainer;
-    private JLabel backButton, productName, productPrice, productRating, availableLabel, quantityLabel;
+    private JLabel productName, productPrice, productRating, availableLabel, quantityLabel;
     private JTextArea productDescription;
     private JPanel mainImagePlace;
-    private JPanel colorBlackDot, colorWhiteDot;
-    private JLabel colorBlackText, colorWhiteText;
+    private final List<JPanel> colorDots = new ArrayList<>();
+    private String selectedColor;
     private JPanel qtyBox;
     private JLabel minusBtn, qtyValue, plusBtn;
     private JButton addToCartBtn;
@@ -66,7 +66,12 @@ public class ProductView extends JPanel {
 
     public ProductView(MainFrame mainFrame, Product product) {
         this.mainFrame = mainFrame;
-        this.product = product != null ? product : new Product("Sample Product", "Electronics & Gadgets", 249.0, 10, "Sample description", "", "Black,White");
+        this.product = product != null
+                ? product
+                : new Product("Sample Product", "Electronics & Gadgets", 249.0, 10, "Sample description", "", "Black,White");
+
+        List<String> availableColors = this.product.getColorList();
+        this.selectedColor = availableColors.isEmpty() ? "Default" : availableColors.get(0);
 
         setPreferredSize(new Dimension(1280, 720));
         setBackground(bg);
@@ -75,7 +80,11 @@ public class ProductView extends JPanel {
         // ==========================================
         // SHARED BUYER HEADER INITIALIZATION
         // ==========================================
-        header = new BuyerHeader(mainFrame, true, null, () -> { if (this.mainFrame != null) { this.mainFrame.showScreen("HOME"); } });
+        header = new BuyerHeader(mainFrame, true, null, () -> {
+            if (this.mainFrame != null) {
+                this.mainFrame.showScreen("HOME");
+            }
+        });
         add(header);
 
         // ==========================================
@@ -86,26 +95,10 @@ public class ProductView extends JPanel {
         mainContainer.setBackground(bg);
         mainContainer.setBounds(0, 80, 1280, 640);
 
-        // Back Button
-        backButton = new JLabel("←");
-        backButton.setFont(new Font("SansSerif", Font.BOLD, 28));
-        backButton.setForeground(Color.DARK_GRAY);
-        backButton.setBounds(40, 30, 40, 30);
-        backButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        backButton.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (mainFrame != null) {
-                    mainFrame.showScreen("HOME");
-                }
-            }
-        });
-        mainContainer.add(backButton);
-
         // Large Main Image Placeholder
-        mainImagePlace = new JPanel(new BorderLayout());
+        mainImagePlace = new JPanel(null);
         mainImagePlace.setBackground(gray);
-        mainImagePlace.setBounds(75, 90, 250, 250);
+        mainImagePlace.setBounds(75, 65, 250, 250);
 
         JLabel lblMainImg = new JLabel("", SwingConstants.CENTER);
         String imgPath = DatabaseManager.getProductImagePath(this.product.getId());
@@ -116,29 +109,30 @@ public class ProductView extends JPanel {
             lblMainImg.setText("No Image");
             lblMainImg.setFont(new Font("SansSerif", Font.PLAIN, 12));
         }
-        mainImagePlace.add(lblMainImg, BorderLayout.CENTER);
+        lblMainImg.setBounds(0, 0, 250, 250);
+        mainImagePlace.add(lblMainImg);
         mainContainer.add(mainImagePlace);
 
         // Product Name & Price
         productName = new JLabel(this.product.getName());
         productName.setFont(new Font("SansSerif", Font.BOLD, 24));
         productName.setForeground(Color.DARK_GRAY);
-        productName.setBounds(370, 95, 600, 30);
+        productName.setBounds(370, 70, 600, 30);
         mainContainer.add(productName);
 
-        String priceStr = (mainFrame != null) ? mainFrame.formatPrice(this.product.getPrice()) : String.format("₱%.2f", this.product.getPrice());
+        String priceStr = (mainFrame != null) ? mainFrame.formatPrice(this.product.getPrice()) : String.format("PHP %.2f", this.product.getPrice());
         productPrice = new JLabel(priceStr);
         productPrice.setFont(new Font("SansSerif", Font.BOLD, 32));
         productPrice.setForeground(Color.DARK_GRAY);
         productPrice.setHorizontalAlignment(SwingConstants.RIGHT);
-        productPrice.setBounds(980, 90, 220, 40);
+        productPrice.setBounds(940, 65, 260, 40);
         mainContainer.add(productPrice);
 
-        // Rating
-        productRating = new JLabel(String.format("★ %.1f (Stock: %d)", this.product.getRating(), this.product.getStock()));
+        // Rating & Cart-Aware Stock Label
+        productRating = new JLabel();
         productRating.setFont(new Font("SansSerif", Font.PLAIN, 12));
         productRating.setForeground(Color.GRAY);
-        productRating.setBounds(370, 132, 250, 20);
+        productRating.setBounds(370, 107, 460, 20);
         mainContainer.add(productRating);
 
         // Description text area
@@ -153,51 +147,53 @@ public class ProductView extends JPanel {
         productDescription.setLineWrap(true);
         productDescription.setWrapStyleWord(true);
         productDescription.setEditable(false);
-        productDescription.setBounds(370, 168, 830, 95);
+        productDescription.setBounds(370, 143, 830, 95);
         mainContainer.add(productDescription);
 
         // Separator Line
         JSeparator sep = new JSeparator();
-        sep.setBounds(370, 280, 830, 2);
+        sep.setBounds(370, 255, 830, 2);
         mainContainer.add(sep);
 
-        // Available in Section
-        availableLabel = new JLabel("Available in:");
-        availableLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        // Available in Section (Dynamic Color Options)
+        availableLabel = new JLabel("Available in: " + selectedColor);
+        availableLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
         availableLabel.setForeground(Color.DARK_GRAY);
-        availableLabel.setBounds(370, 305, 100, 20);
+        availableLabel.setBounds(370, 280, 320, 20);
         mainContainer.add(availableLabel);
 
-        colorBlackDot = createColorDot(Color.BLACK);
-        colorBlackDot.setBounds(370, 335, 20, 20);
-        mainContainer.add(colorBlackDot);
+        int dotX = 370;
+        int dotY = 310;
+        for (String colorName : availableColors) {
+            JPanel dot = createSelectableColorDot(colorName);
+            dot.setBounds(dotX, dotY, 24, 24);
+            mainContainer.add(dot);
+            colorDots.add(dot);
 
-        colorBlackText = new JLabel("Black");
-        colorBlackText.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        colorBlackText.setBounds(365, 358, 40, 15);
-        mainContainer.add(colorBlackText);
+            JLabel colorText = new JLabel(colorName, SwingConstants.CENTER);
+            colorText.setFont(new Font("SansSerif", Font.PLAIN, 11));
+            colorText.setBounds(dotX - 18, dotY + 26, 60, 15);
+            mainContainer.add(colorText);
 
-        colorWhiteDot = createColorDot(Color.WHITE);
-        colorWhiteDot.setBounds(420, 335, 20, 20);
-        mainContainer.add(colorWhiteDot);
-
-        colorWhiteText = new JLabel("White");
-        colorWhiteText.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        colorWhiteText.setBounds(413, 358, 40, 15);
-        mainContainer.add(colorWhiteText);
+            dotX += 68;
+            if (dotX > 880) {
+                dotX = 370;
+                dotY += 50;
+            }
+        }
 
         // Quantity Section
         quantityLabel = new JLabel("Quantity:");
         quantityLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
         quantityLabel.setForeground(Color.DARK_GRAY);
-        quantityLabel.setBounds(960, 305, 70, 20);
+        quantityLabel.setBounds(960, 280, 70, 20);
         mainContainer.add(quantityLabel);
 
         qtyBox = new JPanel();
         qtyBox.setLayout(null);
         qtyBox.setBackground(white);
         qtyBox.setBorder(BorderFactory.createLineBorder(gray, 1));
-        qtyBox.setBounds(960, 330, 110, 35);
+        qtyBox.setBounds(960, 305, 110, 35);
 
         minusBtn = new JLabel("-", SwingConstants.CENTER);
         minusBtn.setFont(new Font("SansSerif", Font.BOLD, 16));
@@ -222,6 +218,7 @@ public class ProductView extends JPanel {
         minusBtn.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
+                if (isAdminUser()) return;
                 if (quantity > 1) {
                     quantity--;
                     qtyValue.setText(String.valueOf(quantity));
@@ -232,7 +229,9 @@ public class ProductView extends JPanel {
         plusBtn.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (quantity < product.getStock()) {
+                if (isAdminUser()) return;
+                int remaining = getRemainingAddableStock();
+                if (quantity < remaining) {
                     quantity++;
                     qtyValue.setText(String.valueOf(quantity));
                 }
@@ -245,46 +244,149 @@ public class ProductView extends JPanel {
         addToCartBtn.setForeground(Color.DARK_GRAY);
         addToCartBtn.setBackground(cardBg);
         addToCartBtn.setFocusPainted(false);
-        addToCartBtn.setBounds(500, 440, 280, 50);
+        addToCartBtn.setBounds(500, 420, 280, 50);
         addToCartBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         mainContainer.add(addToCartBtn);
 
+        refreshStockState();
+
         addToCartBtn.addActionListener(e -> {
-            int userId = UserSession.getCurrentUserId();
-            if (userId <= 0) {
+            if (isAdminUser()) {
+                JOptionPane.showMessageDialog(this,
+                        "Storefront shopping actions are disabled in Admin Preview Mode.",
+                        "Admin Preview Mode", JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            String userId = (mainFrame != null && mainFrame.getCurrentUser() != null)
+                    ? mainFrame.getCurrentUser().getUserId()
+                    : null;
+            if (userId == null || userId.trim().isEmpty()) {
                 JOptionPane.showMessageDialog(this, "Please log in as a buyer to add items to your cart.", "Login Required", JOptionPane.WARNING_MESSAGE);
                 return;
             }
+            if (this.product.getStock() <= 0) {
+                JOptionPane.showMessageDialog(this, "This item is currently out of stock.", "Out of Stock", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int remaining = getRemainingAddableStock();
+            if (remaining <= 0) {
+                JOptionPane.showMessageDialog(this,
+                        "You already have all available stock (" + this.product.getStock() + ") in your cart.",
+                        "Maximum Stock in Cart", JOptionPane.WARNING_MESSAGE);
+                refreshStockState();
+                return;
+            }
             try {
-                // Pass the string product ID (e.g. "PRD-001") directly to the overloaded DAO method
-                ShippidieDAO.addToCart(userId, product.getId(), "Black", quantity);
-                JOptionPane.showMessageDialog(this, "Successfully added " + quantity + " item(s) to your cart!");
+                DatabaseManager.addToCart(userId, this.product.getId(), selectedColor, quantity);
+                JOptionPane.showMessageDialog(this,
+                        "Successfully added " + quantity + " x " + this.product.getName() + " (" + selectedColor + ") to your cart!");
+                refreshStockState();
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error adding to cart: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Unable to Add to Cart", JOptionPane.WARNING_MESSAGE);
+                refreshStockState();
             }
         });
 
         add(mainContainer);
     }
 
+    private boolean isAdminUser() {
+        return mainFrame != null
+                && mainFrame.getCurrentUser() != null
+                && "ADMIN".equalsIgnoreCase(mainFrame.getCurrentUser().getRole());
+    }
+
+    private int getInCartQuantity() {
+        if (mainFrame == null || mainFrame.getCurrentUser() == null || product == null) {
+            return 0;
+        }
+        return DatabaseManager.getCartQuantityForProduct(mainFrame.getCurrentUser().getUserId(), product.getId());
+    }
+
+    private int getRemainingAddableStock() {
+        return Math.max(0, product.getStock() - getInCartQuantity());
+    }
+
+    private void refreshStockState() {
+        int totalStock = product.getStock();
+        int inCart = getInCartQuantity();
+        int remaining = Math.max(0, totalStock - inCart);
+
+        if (isAdminUser()) {
+            productRating.setText(product.getFormattedRating() + "  (Stock: " + totalStock + " | Admin Preview)");
+            addToCartBtn.setText("Admin Preview Mode");
+            addToCartBtn.setEnabled(false);
+            quantity = 1;
+            qtyValue.setText("1");
+            return;
+        }
+
+        if (totalStock <= 0) {
+            productRating.setText(product.getFormattedRating() + "  (Out of Stock)");
+            addToCartBtn.setText("Out of Stock");
+            addToCartBtn.setEnabled(false);
+            quantity = 0;
+            qtyValue.setText("0");
+        } else if (remaining == 0) {
+            productRating.setText(product.getFormattedRating() + "  (In Cart: " + inCart + " / Max stock reached)");
+            addToCartBtn.setText("Max Stock in Cart");
+            addToCartBtn.setEnabled(false);
+            quantity = 0;
+            qtyValue.setText("0");
+        } else if (inCart > 0) {
+            productRating.setText(product.getFormattedRating() + "  (Stock: " + totalStock + " | " + remaining + " left to add)");
+            addToCartBtn.setText("Add to Cart");
+            addToCartBtn.setEnabled(true);
+            if (quantity < 1 || quantity > remaining) {
+                quantity = 1;
+            }
+            qtyValue.setText(String.valueOf(quantity));
+        } else {
+            productRating.setText(product.getFormattedRating() + "  (Stock: " + totalStock + ")");
+            addToCartBtn.setText("Add to Cart");
+            addToCartBtn.setEnabled(true);
+            if (quantity < 1 || quantity > remaining) {
+                quantity = 1;
+            }
+            qtyValue.setText(String.valueOf(quantity));
+        }
+    }
+
     // ==========================================
     // HELPER METHODS
     // ==========================================
-    private JPanel createColorDot(Color c) {
+    private JPanel createSelectableColorDot(String colorName) {
         JPanel dot = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(c);
-                g2.fill(new Ellipse2D.Double(0, 0, getWidth() - 1, getHeight() - 1));
-                g2.setColor(gray);
-                g2.draw(new Ellipse2D.Double(0, 0, getWidth() - 1, getHeight() - 1));
+                int pad = 3;
+                int d = getWidth() - (pad * 2);
+                homePage.paintColorSwatch(g2, colorName, pad, pad, d);
+
+                if (colorName.equalsIgnoreCase(selectedColor)) {
+                    g2.setColor(maroon);
+                    g2.setStroke(new BasicStroke(2f));
+                    g2.draw(new Ellipse2D.Double(1, 1, getWidth() - 3, getHeight() - 3));
+                }
                 g2.dispose();
             }
         };
         dot.setOpaque(false);
+        dot.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        dot.setToolTipText("Select " + colorName);
+        dot.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                selectedColor = colorName;
+                availableLabel.setText("Available in: " + selectedColor);
+                for (JPanel d : colorDots) {
+                    d.repaint();
+                }
+            }
+        });
         return dot;
     }
 }

@@ -1,24 +1,16 @@
 package gui.buyer;
 
-import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Insets;
 import java.awt.Window;
 import java.lang.reflect.Field;
 import java.sql.SQLException;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -61,10 +53,17 @@ public class checkoutCode extends JPanel {
     private JRadioButton rbGcash;
     private JRadioButton rbCard;
     private JLabel lblLinkedAccount;
+    private JLabel lblSummaryPayment;
     private JButton btnLinkAccount;
 
     private String linkedGcashMasked = "";
     private String linkedCardMasked = "";
+
+    private String savedAccountPaymentMethod = "";
+    private String savedAccountHolder = "";
+    private String savedAccountNumber = "";
+    private String savedAccountExpiry = "";
+    private String savedAccountCvv = "";
 
     public checkoutCode(MainFrame mainFrame) {
         this(mainFrame, (List<CartItems>) null, null);
@@ -76,7 +75,6 @@ public class checkoutCode extends JPanel {
 
     public checkoutCode(MainFrame mainFrame, List<CartItems> selectedItems, Voucher appliedVoucher) {
         this.mainFrame = mainFrame;
-        this.appliedVoucher = appliedVoucher;
 
         if (selectedItems != null && !selectedItems.isEmpty()) {
             this.checkoutItems = new ArrayList<>(selectedItems);
@@ -86,17 +84,42 @@ public class checkoutCode extends JPanel {
             this.checkoutItems = new ArrayList<>();
         }
 
-        setLayout(new BorderLayout());
+        if (appliedVoucher != null) {
+            double sub = 0.0;
+            for (CartItems item : this.checkoutItems) {
+                sub += item.getUnitPrice() * item.getQuantity();
+            }
+            double eligible = 0.0;
+            if ("ALL".equalsIgnoreCase(appliedVoucher.getApplicableCategory())) {
+                eligible = sub;
+            } else {
+                for (CartItems item : this.checkoutItems) {
+                    if (appliedVoucher.getApplicableCategory().equalsIgnoreCase(item.getCategory())) {
+                        eligible += item.getUnitPrice() * item.getQuantity();
+                    }
+                }
+            }
+            this.appliedVoucher = (eligible > 0.0 && eligible >= appliedVoucher.getMinSpend())
+                    ? appliedVoucher : null;
+        } else {
+            this.appliedVoucher = null;
+        }
+
+        setLayout(null);
         setBackground(bgBeige);
 
-        add(new BuyerHeader(mainFrame), BorderLayout.NORTH);
+        BuyerHeader buyerHeader = new BuyerHeader(mainFrame);
+        buyerHeader.setBounds(0, 0, 1280, 72);
+        add(buyerHeader);
 
-        JPanel body = new JPanel(new BorderLayout(20, 16));
+        JPanel body = new JPanel(null);
         body.setBackground(bgBeige);
-        body.setBorder(new EmptyBorder(18, 32, 24, 32));
+        body.setBounds(0, 72, 1280, 648);
+        add(body);
 
-        JPanel topBar = new JPanel(new BorderLayout());
+        JPanel topBar = new JPanel(null);
         topBar.setOpaque(false);
+        topBar.setBounds(28, 12, 1216, 42);
 
         JLabel lblTitle = new JLabel("Checkout & Payment");
         lblTitle.setFont(new Font("Arial", Font.BOLD, 24));
@@ -114,18 +137,22 @@ public class checkoutCode extends JPanel {
             }
         });
 
-        topBar.add(lblTitle, BorderLayout.WEST);
-        topBar.add(btnBack, BorderLayout.EAST);
-        body.add(topBar, BorderLayout.NORTH);
+        lblTitle.setBounds(0, 0, 650, 38);
+        btnBack.setBounds(1000, 2, 216, 36);
+        topBar.add(lblTitle);
+        topBar.add(btnBack);
+        body.add(topBar);
 
-        JPanel contentGrid = new JPanel(new GridLayout(1, 2, 22, 0));
+        JPanel contentGrid = new JPanel(null);
         contentGrid.setOpaque(false);
-
-        contentGrid.add(buildLeftFormPanel());
-        contentGrid.add(buildRightSummaryPanel());
-
-        body.add(contentGrid, BorderLayout.CENTER);
-        add(body, BorderLayout.CENTER);
+        contentGrid.setBounds(28, 65, 1216, 555);
+        JPanel leftPanel = buildLeftFormPanel();
+        JPanel rightPanel = buildRightSummaryPanel();
+        leftPanel.setBounds(0, 0, 590, 555);
+        rightPanel.setBounds(610, 0, 606, 555);
+        contentGrid.add(leftPanel);
+        contentGrid.add(rightPanel);
+        body.add(contentGrid);
 
         loadUserDefaults();
     }
@@ -137,7 +164,7 @@ public class checkoutCode extends JPanel {
         }
         String userId = (mainFrame != null && mainFrame.getCurrentUser() != null)
                 ? mainFrame.getCurrentUser().getUserId()
-                : "USR-001";
+                : "";
 
         for (Object obj : rawItems) {
             if (obj instanceof CartItems) {
@@ -146,19 +173,25 @@ public class checkoutCode extends JPanel {
                 String prodId = readStringField(obj, "productId", "id");
                 String name = readStringField(obj, "name", "productName", "title");
                 String category = readStringField(obj, "category");
-                String color = readStringField(obj, "color", "selectedColor", "variant");
-                double price = readDoubleField(obj, "price", "unitPrice");
+                String color = readStringField(obj, "color", "selectedColor", "variant", "variation");
+                double price = readDoubleField(obj, "price", "unitPrice", "pricePhp");
                 int qty = readIntField(obj, "qty", "quantity");
                 int cartItemId = readIntField(obj, "cartItemId");
+                int stock = readIntField(obj, "stock", "availableStock");
+                String sellerId = readStringField(obj, "sellerId");
+                String imagePath = readStringField(obj, "imagePath", "mainImagePath");
+                String colors = readStringField(obj, "availableColors", "colors");
                 if (qty <= 0) qty = 1;
                 if (name.isEmpty()) name = "Item";
                 if (category.isEmpty()) category = "General";
                 if (color.isEmpty()) color = "Default";
+                if (sellerId.isEmpty()) sellerId = "";
+                if (colors.isEmpty()) colors = color;
 
                 list.add(new CartItems(
                         cartItemId, userId,
-                        prodId.isEmpty() ? "PRD-001" : prodId,
-                        name, "SLR-001", category, price, 99, "", color, "Black,White", qty
+                        prodId,
+                        name, sellerId, category, price, stock, imagePath, color, colors, qty
                 ));
             }
         }
@@ -247,212 +280,78 @@ public class checkoutCode extends JPanel {
     }
 
     private JPanel buildLeftFormPanel() {
-        JPanel card = new JPanel();
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        JPanel card = new JPanel(null);
         card.setBackground(cardWhite);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(borderGray, 1),
-                new EmptyBorder(20, 22, 20, 22)
-        ));
-
+        card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(borderGray, 1), new EmptyBorder(16, 18, 16, 18)));
         JLabel lblDelivery = new JLabel("1. Delivery Address & Courier");
-        lblDelivery.setFont(new Font("Arial", Font.BOLD, 16));
-        lblDelivery.setForeground(maroon);
-        lblDelivery.setAlignmentX(LEFT_ALIGNMENT);
-        card.add(lblDelivery);
-        card.add(Box.createVerticalStrut(10));
-
-        txtRecipientName = new JTextField();
-        txtRecipientName.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        card.add(createLabeledField("Recipient Full Name:", txtRecipientName));
-        card.add(Box.createVerticalStrut(8));
-
-        txtPhone = new JTextField();
-        txtPhone.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        card.add(createLabeledField("Contact Number:", txtPhone));
-        card.add(Box.createVerticalStrut(8));
-
-        txtAddress = new JTextArea(3, 25);
-        txtAddress.setLineWrap(true);
-        txtAddress.setWrapStyleWord(true);
-        JScrollPane addrScroll = new JScrollPane(txtAddress);
-        addrScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 68));
-        card.add(createLabeledField("Complete Shipping Address:", addrScroll));
-        card.add(Box.createVerticalStrut(10));
-
-        String[] couriers = {
-            "J&T Express (Standard Shipping)",
-            "LBC Express",
-            "Flash Express",
-            "Ninja Van Philippines",
-            "SPX Express"
-        };
-        cmbCourier = new JComboBox<>(couriers);
-        cmbCourier.setBackground(Color.WHITE);
-        cmbCourier.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        card.add(createLabeledField("Select Courier (Flat Fee: " + formatMoney(FLAT_SHIPPING_FEE_PHP) + "):", cmbCourier));
-
-        card.add(Box.createVerticalStrut(18));
-
-        JLabel lblPayment = new JLabel("2. Payment Method");
-        lblPayment.setFont(new Font("Arial", Font.BOLD, 16));
-        lblPayment.setForeground(maroon);
-        lblPayment.setAlignmentX(LEFT_ALIGNMENT);
-        card.add(lblPayment);
-        card.add(Box.createVerticalStrut(8));
-
-        rbCod = new JRadioButton("Cash on Delivery (COD)");
-        rbGcash = new JRadioButton("GCash E-Wallet");
-        rbCard = new JRadioButton("Credit / Debit Card");
-
-        for (JRadioButton rb : new JRadioButton[]{rbCod, rbGcash, rbCard}) {
-            rb.setBackground(cardWhite);
-            rb.setFont(new Font("Arial", Font.PLAIN, 13));
-            rb.setAlignmentX(LEFT_ALIGNMENT);
-        }
-
+        lblDelivery.setFont(new Font("Arial", Font.BOLD, 16)); lblDelivery.setForeground(maroon); lblDelivery.setBounds(18, 14, 500, 25); card.add(lblDelivery);
+        txtRecipientName = new JTextField(); addCheckoutField(card, "Recipient Full Name:", txtRecipientName, 18, 48, 540, 52);
+        txtPhone = new JTextField(); addCheckoutField(card, "Contact Number:", txtPhone, 18, 108, 540, 52);
+        txtAddress = new JTextArea(); txtAddress.setLineWrap(true); txtAddress.setWrapStyleWord(true);
+        JScrollPane addressScroll = new JScrollPane(txtAddress); addCheckoutField(card, "Complete Shipping Address:", addressScroll, 18, 168, 540, 78);
+        cmbCourier = new JComboBox<>(new String[]{"J&T Express (Standard Shipping)", "LBC Express", "Flash Express", "Ninja Van Philippines", "SPX Express"});
+        addCheckoutField(card, "Select Courier (Flat Fee: " + formatMoney(FLAT_SHIPPING_FEE_PHP) + "):", cmbCourier, 18, 252, 540, 52);
+        JLabel lblPayment = new JLabel("2. Payment Method"); lblPayment.setFont(new Font("Arial", Font.BOLD, 16)); lblPayment.setForeground(maroon); lblPayment.setBounds(18, 315, 500, 25); card.add(lblPayment);
+        rbCod = new JRadioButton("Cash on Delivery (COD)"); rbGcash = new JRadioButton("GCash E-Wallet"); rbCard = new JRadioButton("Credit / Debit Card");
+        JRadioButton[] paymentButtons = {rbCod, rbGcash, rbCard};
         ButtonGroup group = new ButtonGroup();
-        group.add(rbCod);
-        group.add(rbGcash);
-        group.add(rbCard);
+        int y = 350;
+        for (JRadioButton radioButton : paymentButtons) { radioButton.setBackground(cardWhite); radioButton.setBounds(18, y, 220, 25); card.add(radioButton); group.add(radioButton); y += 30; }
         rbCod.setSelected(true);
-
-        card.add(rbCod);
-        card.add(rbGcash);
-        card.add(rbCard);
-        card.add(Box.createVerticalStrut(10));
-
-        JPanel linkRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        linkRow.setBackground(new Color(248, 246, 240));
-        linkRow.setBorder(BorderFactory.createLineBorder(borderGray));
-        linkRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        linkRow.setAlignmentX(LEFT_ALIGNMENT);
-
-        btnLinkAccount = new JButton("Link GCash / Card Account");
-        btnLinkAccount.setFont(new Font("Arial", Font.BOLD, 12));
-        btnLinkAccount.setBackground(maroon);
-        btnLinkAccount.setForeground(Color.WHITE);
-        btnLinkAccount.setFocusPainted(false);
-        btnLinkAccount.setEnabled(false);
-
-        lblLinkedAccount = new JLabel("No digital account required for COD.");
-        lblLinkedAccount.setFont(new Font("Arial", Font.ITALIC, 12));
-        lblLinkedAccount.setForeground(new Color(85, 85, 85));
-
-        linkRow.add(btnLinkAccount);
-        linkRow.add(lblLinkedAccount);
-        card.add(linkRow);
+        btnLinkAccount = new JButton("Link GCash / Card Account"); btnLinkAccount.setBounds(18, 450, 205, 34); btnLinkAccount.setFont(new Font("Arial", Font.BOLD, 12)); btnLinkAccount.setBackground(maroon); btnLinkAccount.setForeground(Color.WHITE); btnLinkAccount.setEnabled(false); card.add(btnLinkAccount);
+        lblLinkedAccount = new JLabel("No digital account required for COD."); lblLinkedAccount.setBounds(235, 450, 320, 34); lblLinkedAccount.setFont(new Font("Arial", Font.ITALIC, 12)); card.add(lblLinkedAccount);
 
         rbCod.addActionListener(e -> updatePaymentLinkState(false));
-        rbGcash.addActionListener(e -> updatePaymentLinkState(true));
-        rbCard.addActionListener(e -> updatePaymentLinkState(true));
+        rbGcash.addActionListener(e -> updatePaymentLinkState(linkedGcashMasked.isEmpty()));
+        rbCard.addActionListener(e -> updatePaymentLinkState(linkedCardMasked.isEmpty()));
         btnLinkAccount.addActionListener(e -> openAccountLinkDialog());
-
         return card;
     }
 
+    private void addCheckoutField(JPanel panel, String labelText, java.awt.Component component, int x, int y, int width, int height) {
+        JLabel label = new JLabel(labelText); label.setFont(new Font("Arial", Font.BOLD, 12)); label.setBounds(x, y, width, 20); panel.add(label);
+        component.setBounds(x, y + 22, width, height - 22); panel.add(component);
+    }
+
     private JPanel buildRightSummaryPanel() {
-        JPanel card = new JPanel(new BorderLayout(10, 12));
+        JPanel card = new JPanel(null);
         card.setBackground(cardWhite);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(borderGray, 1),
-                new EmptyBorder(20, 22, 20, 22)
-        ));
-
-        JLabel lblOrderHeader = new JLabel("Order Summary (" + checkoutItems.size() + " item/s)");
-        lblOrderHeader.setFont(new Font("Arial", Font.BOLD, 16));
-        lblOrderHeader.setForeground(maroon);
-        card.add(lblOrderHeader, BorderLayout.NORTH);
-
-        JPanel itemsContainer = new JPanel();
-        itemsContainer.setLayout(new BoxLayout(itemsContainer, BoxLayout.Y_AXIS));
-        itemsContainer.setBackground(cardWhite);
-
+        card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(borderGray, 1), new EmptyBorder(16, 18, 16, 18)));
+        JLabel header = new JLabel("Order Summary (" + checkoutItems.size() + " item/s)"); header.setFont(new Font("Arial", Font.BOLD, 16)); header.setForeground(maroon); header.setBounds(18, 14, 540, 25); card.add(header);
+        JTextArea itemSummary = new JTextArea(); itemSummary.setEditable(false); itemSummary.setBackground(cardWhite); itemSummary.setFont(new Font("Arial", Font.PLAIN, 12));
         double subtotalPhp = 0.0;
+        StringBuilder itemText = new StringBuilder();
         for (CartItems item : checkoutItems) {
-            double lineTotalPhp = item.getUnitPrice() * item.getQuantity();
-            subtotalPhp += lineTotalPhp;
-
-            JPanel row = new JPanel(new BorderLayout(8, 2));
-            row.setBackground(new Color(252, 250, 246));
-            row.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(new Color(235, 230, 220)),
-                    new EmptyBorder(8, 10, 8, 10)
-            ));
-            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
-
-            JLabel lblName = new JLabel(item.getProductName() + " (" + item.getSelectedColor() + ")  x" + item.getQuantity());
-            lblName.setFont(new Font("Arial", Font.BOLD, 13));
-
-            JLabel lblCat = new JLabel("Category: " + item.getCategory());
-            lblCat.setFont(new Font("Arial", Font.PLAIN, 11));
-            lblCat.setForeground(Color.GRAY);
-
-            JPanel leftInfo = new JPanel(new GridLayout(2, 1));
-            leftInfo.setOpaque(false);
-            leftInfo.add(lblName);
-            leftInfo.add(lblCat);
-
-            JLabel lblLinePrice = new JLabel(formatMoney(lineTotalPhp));
-            lblLinePrice.setFont(new Font("Arial", Font.BOLD, 13));
-            lblLinePrice.setForeground(maroon);
-
-            row.add(leftInfo, BorderLayout.CENTER);
-            row.add(lblLinePrice, BorderLayout.EAST);
-            itemsContainer.add(row);
-            itemsContainer.add(Box.createVerticalStrut(6));
+            double lineTotalPhp = item.getUnitPrice() * item.getQuantity(); subtotalPhp += lineTotalPhp;
+            itemText.append(item.getProductName()).append(" ( ").append(item.getSelectedColor()).append(" ) x").append(item.getQuantity())
+                    .append("     ").append(formatMoney(lineTotalPhp)).append("\n");
         }
-
-        JScrollPane itemsScroll = new JScrollPane(itemsContainer);
-        itemsScroll.setBorder(BorderFactory.createLineBorder(borderGray));
-        card.add(itemsScroll, BorderLayout.CENTER);
-
+        if (checkoutItems.isEmpty()) itemText.append("No items selected.");
+        itemSummary.setText(itemText.toString());
+        JScrollPane itemsScroll = new JScrollPane(itemSummary); itemsScroll.setBounds(18, 48, 550, 235); itemsScroll.setBorder(BorderFactory.createLineBorder(borderGray)); card.add(itemsScroll);
         double eligibleSubtotalPhp = calculateVoucherEligibleSubtotal(subtotalPhp);
-        double discountPhp = (appliedVoucher != null) ? appliedVoucher.calculateDiscount(eligibleSubtotalPhp) : 0.0;
+        double discountPhp = appliedVoucher != null ? appliedVoucher.calculateDiscount(eligibleSubtotalPhp) : 0.0;
         double shippingPhp = FLAT_SHIPPING_FEE_PHP;
         double grandTotalPhp = Math.max(0.0, subtotalPhp - discountPhp) + shippingPhp;
-
-        JPanel footer = new JPanel(new GridLayout(5, 2, 6, 6));
-        footer.setOpaque(false);
-        footer.setBorder(new EmptyBorder(10, 0, 0, 0));
-
-        footer.add(new JLabel("Merchandise Subtotal:"));
-        footer.add(rightAlignedLabel(formatMoney(subtotalPhp), false));
-
-        footer.add(new JLabel("Flat Shipping Fee:"));
-        footer.add(rightAlignedLabel(formatMoney(shippingPhp), false));
-
-        String voucherLabel = (appliedVoucher != null)
-                ? "Voucher (" + appliedVoucher.getCode() + "):"
-                : "Voucher Discount:";
-        footer.add(new JLabel(voucherLabel));
-        footer.add(rightAlignedLabel("- " + formatMoney(discountPhp), false));
-
-        JLabel lblTotalText = new JLabel("Total Payment:");
-        lblTotalText.setFont(new Font("Arial", Font.BOLD, 16));
-        lblTotalText.setForeground(maroon);
-        footer.add(lblTotalText);
-        footer.add(rightAlignedLabel(formatMoney(grandTotalPhp), true));
-
-        JButton btnPlaceOrder = new JButton("Place Order");
-        btnPlaceOrder.setFont(new Font("Arial", Font.BOLD, 15));
-        btnPlaceOrder.setBackground(gold);
-        btnPlaceOrder.setForeground(Color.BLACK);
-        btnPlaceOrder.setFocusPainted(false);
-        btnPlaceOrder.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-        final double finalSubtotal = subtotalPhp;
-        final double finalDiscount = discountPhp;
-        final double finalTotal = grandTotalPhp;
+        addSummaryLine(card, "Merchandise Subtotal:", formatMoney(subtotalPhp), 296, false);
+        addSummaryLine(card, "Flat Shipping Fee:", formatMoney(shippingPhp), 330, false);
+        addSummaryLine(card, appliedVoucher == null ? "Voucher Discount:" : "Voucher (" + appliedVoucher.getCode() + "):", "- " + formatMoney(discountPhp), 364, false);
+        lblSummaryPayment = new JLabel("Payment Method: Cash on Delivery");
+        lblSummaryPayment.setFont(new Font("Arial", Font.PLAIN, 12));
+        lblSummaryPayment.setBounds(18, 402, 550, 25);
+        card.add(lblSummaryPayment);
+        addSummaryLine(card, "Total Payment:", formatMoney(grandTotalPhp), 438, true);
+        JButton btnPlaceOrder = new JButton("Place Order"); btnPlaceOrder.setFont(new Font("Arial", Font.BOLD, 15)); btnPlaceOrder.setBackground(gold); btnPlaceOrder.setBounds(18, 488, 550, 42); card.add(btnPlaceOrder);
+        final double finalSubtotal = subtotalPhp; final double finalDiscount = discountPhp; final double finalTotal = grandTotalPhp;
         btnPlaceOrder.addActionListener(e -> handlePlaceOrder(finalSubtotal, shippingPhp, finalDiscount, finalTotal));
-
-        JPanel southWrapper = new JPanel(new BorderLayout(0, 12));
-        southWrapper.setOpaque(false);
-        southWrapper.add(footer, BorderLayout.CENTER);
-        southWrapper.add(btnPlaceOrder, BorderLayout.SOUTH);
-
-        card.add(southWrapper, BorderLayout.SOUTH);
         return card;
+    }
+
+    private void addSummaryLine(JPanel panel, String title, String value, int y, boolean highlight) {
+        JLabel label = new JLabel(title); JLabel amount = new JLabel(value, JLabel.RIGHT);
+        label.setBounds(18, y, 350, 28); amount.setBounds(370, y, 198, 28);
+        if (highlight) { label.setFont(new Font("Arial", Font.BOLD, 16)); amount.setFont(new Font("Arial", Font.BOLD, 16)); label.setForeground(maroon); amount.setForeground(maroon); }
+        panel.add(label); panel.add(amount);
     }
 
     private double calculateVoucherEligibleSubtotal(double fullSubtotal) {
@@ -472,16 +371,30 @@ public class checkoutCode extends JPanel {
         if (mainFrame == null || mainFrame.getCurrentUser() == null) {
             return;
         }
-        Account user = mainFrame.getCurrentUser();
+        Account fresh = DatabaseManager.loadAccountById(mainFrame.getCurrentUser().getUserId());
+        Account user = fresh != null ? fresh : mainFrame.getCurrentUser();
         txtRecipientName.setText(user.getFullName());
         txtPhone.setText(user.getPhone());
         txtAddress.setText(user.getAddress());
 
+        String preferredCourier = resolvePreferredCourier(user);
+        if (!preferredCourier.isEmpty()) {
+            selectCourierByPreference(preferredCourier);
+        }
+
+        parseSavedAccountPayment(user.getDefaultPayment(), user.getSavedNotes());
+
         String prefPay = user.getDefaultPayment();
         if ("GCash".equalsIgnoreCase(prefPay)) {
+            if (savedAccountNumber.matches("^09\\d{9}$")) {
+                linkedGcashMasked = "GCash (" + savedAccountNumber.substring(0, 4) + "****" + savedAccountNumber.substring(8) + ")";
+            }
             rbGcash.setSelected(true);
             updatePaymentLinkState(false);
         } else if (prefPay != null && prefPay.toLowerCase().contains("card")) {
+            if (savedAccountNumber.matches("^\\d{16}$")) {
+                linkedCardMasked = "Card (**** **** **** " + savedAccountNumber.substring(12) + ")";
+            }
             rbCard.setSelected(true);
             updatePaymentLinkState(false);
         } else {
@@ -490,15 +403,94 @@ public class checkoutCode extends JPanel {
         }
     }
 
+    private void parseSavedAccountPayment(String defaultMethod, String notes) {
+        savedAccountPaymentMethod = defaultMethod != null ? defaultMethod.trim() : "";
+        savedAccountHolder = "";
+        savedAccountNumber = "";
+        savedAccountExpiry = "";
+        savedAccountCvv = "";
+        if (notes == null || notes.trim().isEmpty()) return;
+
+        for (String line : notes.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.toUpperCase().startsWith("PAYMENT:")) {
+                String payload = trimmed.substring("PAYMENT:".length());
+                String[] parts = payload.split("\\|", -1);
+                if (parts.length >= 1) savedAccountHolder = parts[0].trim();
+                if (parts.length >= 2) savedAccountNumber = parts[1].replaceAll("[\\s-]", "").trim();
+                if (parts.length >= 3) savedAccountExpiry = parts[2].trim();
+                if (parts.length >= 4) savedAccountCvv = parts[3].trim();
+                return;
+            }
+        }
+        for (String line : notes.split("\\R")) {
+            String trimmed = line.trim();
+            if (!trimmed.toUpperCase().startsWith("COURIER:") && !trimmed.isEmpty()) {
+                savedAccountNumber = trimmed.replaceAll("[\\s-]", "");
+                return;
+            }
+        }
+    }
+
+    private String resolvePreferredCourier(Account user) {
+        if (user == null) return "";
+        String direct = readStringField(user, "preferredCourier", "defaultCourier", "courier");
+        if (!direct.isEmpty()) return direct.trim();
+
+        String notes = user.getSavedNotes();
+        if (notes != null && !notes.trim().isEmpty()) {
+            for (String line : notes.split("\\R")) {
+                String trimmed = line.trim();
+                if (trimmed.toLowerCase().startsWith("courier:")) {
+                    return trimmed.substring("courier:".length()).trim();
+                }
+                if (trimmed.toLowerCase().startsWith("preferred courier:")) {
+                    return trimmed.substring("preferred courier:".length()).trim();
+                }
+            }
+        }
+        return "";
+    }
+
+    private void selectCourierByPreference(String pref) {
+        String p = pref.toLowerCase();
+        String target = "";
+        if (p.contains("flash")) {
+            target = "Flash Express";
+        } else if (p.contains("lbc")) {
+            target = "LBC Express";
+        } else if (p.contains("ninja")) {
+            target = "Ninja Van Philippines";
+        } else if (p.contains("same-day") || p.equals("spx express")) {
+            target = "SPX Express";
+        } else if (p.contains("j&t") || p.contains("standard")) {
+            target = "J&T Express (Standard Shipping)";
+        }
+
+        for (int i = 0; i < cmbCourier.getItemCount(); i++) {
+            String item = cmbCourier.getItemAt(i);
+            if ((!target.isEmpty() && item.equalsIgnoreCase(target))
+                    || item.equalsIgnoreCase(pref)
+                    || item.toLowerCase().contains(p)) {
+                cmbCourier.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
     private void updatePaymentLinkState(boolean promptImmediately) {
+        updateSummaryPaymentLabel();
         if (rbCod.isSelected()) {
             btnLinkAccount.setEnabled(false);
+            btnLinkAccount.setText("Link GCash / Card Account");
             lblLinkedAccount.setText("No digital account required for COD.");
         } else if (rbGcash.isSelected()) {
             btnLinkAccount.setEnabled(true);
             if (!linkedGcashMasked.isEmpty()) {
-                lblLinkedAccount.setText("Linked: " + linkedGcashMasked);
+                btnLinkAccount.setText("Change / Re-verify GCash");
+                lblLinkedAccount.setText("Linked (Saved): " + linkedGcashMasked);
             } else {
+                btnLinkAccount.setText("Link GCash Account");
                 lblLinkedAccount.setText("GCash account not linked yet.");
                 if (promptImmediately) {
                     openAccountLinkDialog();
@@ -507,8 +499,10 @@ public class checkoutCode extends JPanel {
         } else if (rbCard.isSelected()) {
             btnLinkAccount.setEnabled(true);
             if (!linkedCardMasked.isEmpty()) {
-                lblLinkedAccount.setText("Linked: " + linkedCardMasked);
+                btnLinkAccount.setText("Change / Re-verify Card");
+                lblLinkedAccount.setText("Linked (Saved): " + linkedCardMasked);
             } else {
+                btnLinkAccount.setText("Link Card Account");
                 lblLinkedAccount.setText("Card not linked yet.");
                 if (promptImmediately) {
                     openAccountLinkDialog();
@@ -517,39 +511,53 @@ public class checkoutCode extends JPanel {
         }
     }
 
+    private void updateSummaryPaymentLabel() {
+        if (lblSummaryPayment == null) return;
+        String method = rbGcash != null && rbGcash.isSelected() ? "GCash E-Wallet"
+                : rbCard != null && rbCard.isSelected() ? "Credit / Debit Card" : "Cash on Delivery";
+        lblSummaryPayment.setText("Payment Method: " + method);
+    }
+
+    private boolean isCardExpired(String expiryMmYy) {
+        try {
+            String[] parts = expiryMmYy.split("/");
+            int month = Integer.parseInt(parts[0]);
+            int year = 2000 + Integer.parseInt(parts[1]);
+            YearMonth expYm = YearMonth.of(year, month);
+            return expYm.isBefore(YearMonth.now());
+        } catch (Exception ex) {
+            return true;
+        }
+    }
+
     private void openAccountLinkDialog() {
         Window owner = SwingUtilities.getWindowAncestor(this);
         JDialog dialog = new JDialog(owner,
-                rbGcash.isSelected() ? "Link GCash Account" : "Link Credit / Debit Card",
+                rbGcash.isSelected() ? "Link & Verify GCash Account" : "Link & Verify Credit / Debit Card",
                 JDialog.ModalityType.APPLICATION_MODAL);
         dialog.setSize(420, rbGcash.isSelected() ? 240 : 300);
         dialog.setLocationRelativeTo(this);
         dialog.setResizable(false);
 
-        JPanel panel = new JPanel(new GridBagLayout());
+        JPanel panel = new JPanel(null);
         panel.setBackground(Color.WHITE);
         panel.setBorder(new EmptyBorder(18, 20, 18, 20));
 
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 6, 6, 6);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-
         if (rbGcash.isSelected()) {
-            JTextField txtGcashName = new JTextField(txtRecipientName.getText().trim());
+            boolean hasSavedGcash = "GCash".equalsIgnoreCase(savedAccountPaymentMethod)
+                    && savedAccountNumber.matches("^09\\d{9}$");
+
+            JTextField txtGcashName = new JTextField(
+                    !savedAccountHolder.isEmpty() && hasSavedGcash ? savedAccountHolder : txtRecipientName.getText().trim()
+            );
             JTextField txtGcashNumber = new JTextField();
 
-            gbc.gridx = 0; gbc.gridy = 0;
-            panel.add(new JLabel("GCash Account Name:"), gbc);
-            gbc.gridy = 1;
-            panel.add(txtGcashName, gbc);
+            JLabel lblGcashName = new JLabel("GCash Account Name:"); lblGcashName.setBounds(20, 15, 360, 20); panel.add(lblGcashName);
+            txtGcashName.setBounds(20, 38, 360, 28); panel.add(txtGcashName);
+            JLabel lblGcashNumber = new JLabel("GCash Mobile Number (11 digits, e.g., 09171234567):"); lblGcashNumber.setBounds(20, 75, 360, 20); panel.add(lblGcashNumber);
+            txtGcashNumber.setBounds(20, 98, 360, 28); panel.add(txtGcashNumber);
 
-            gbc.gridy = 2;
-            panel.add(new JLabel("GCash Mobile Number (11 digits, e.g., 09171234567):"), gbc);
-            gbc.gridy = 3;
-            panel.add(txtGcashNumber, gbc);
-
-            JButton btnConfirm = new JButton("Link GCash Account");
+            JButton btnConfirm = new JButton("Verify & Link GCash");
             btnConfirm.setBackground(gold);
             btnConfirm.setFont(new Font("Arial", Font.BOLD, 13));
             btnConfirm.addActionListener(ev -> {
@@ -565,40 +573,44 @@ public class checkoutCode extends JPanel {
                             "Invalid Length", JOptionPane.WARNING_MESSAGE);
                     return;
                 }
+                if (hasSavedGcash) {
+                    boolean holderMatches = savedAccountHolder.isEmpty() || savedAccountHolder.equalsIgnoreCase(name);
+                    boolean numberMatches = savedAccountNumber.equals(num);
+                    if (!holderMatches || !numberMatches) {
+                        JOptionPane.showMessageDialog(dialog,
+                                "Entered GCash details do not match your verified GCash account saved in Account Settings.",
+                                "Account Verification Mismatch", JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+                }
                 linkedGcashMasked = "GCash (" + num.substring(0, 4) + "****" + num.substring(8) + ")";
+                btnLinkAccount.setText("Change / Re-verify GCash");
                 lblLinkedAccount.setText("Linked: " + linkedGcashMasked);
                 dialog.dispose();
             });
 
-            gbc.gridy = 4;
-            panel.add(btnConfirm, gbc);
+            btnConfirm.setBounds(20, 145, 360, 34); panel.add(btnConfirm);
         } else {
-            JTextField txtCardHolder = new JTextField(txtRecipientName.getText().trim());
+            boolean hasSavedCard = savedAccountPaymentMethod.toLowerCase().contains("card")
+                    && savedAccountNumber.matches("^\\d{16}$");
+
+            JTextField txtCardHolder = new JTextField(
+                    !savedAccountHolder.isEmpty() && hasSavedCard ? savedAccountHolder : txtRecipientName.getText().trim()
+            );
             JTextField txtCardNumber = new JTextField();
             JTextField txtExpiry = new JTextField();
             JTextField txtCvv = new JTextField();
 
-            gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
-            panel.add(new JLabel("Cardholder Name:"), gbc);
-            gbc.gridy = 1;
-            panel.add(txtCardHolder, gbc);
+            JLabel lblCardHolder = new JLabel("Cardholder Name:"); lblCardHolder.setBounds(20, 12, 360, 20); panel.add(lblCardHolder);
+            txtCardHolder.setBounds(20, 34, 360, 27); panel.add(txtCardHolder);
+            JLabel lblCardNumber = new JLabel("Card Number (Global Standard 16 Digits):"); lblCardNumber.setBounds(20, 68, 360, 20); panel.add(lblCardNumber);
+            txtCardNumber.setBounds(20, 90, 360, 27); panel.add(txtCardNumber);
+            JLabel lblExpiry = new JLabel("Expiry (MM/YY):"); lblExpiry.setBounds(20, 124, 170, 20); panel.add(lblExpiry);
+            JLabel lblCvv = new JLabel("CVV (3 digits):"); lblCvv.setBounds(210, 124, 170, 20); panel.add(lblCvv);
+            txtExpiry.setBounds(20, 146, 170, 27); panel.add(txtExpiry);
+            txtCvv.setBounds(210, 146, 170, 27); panel.add(txtCvv);
 
-            gbc.gridy = 2;
-            panel.add(new JLabel("Card Number (Global Standard 16 Digits):"), gbc);
-            gbc.gridy = 3;
-            panel.add(txtCardNumber, gbc);
-
-            gbc.gridy = 4; gbc.gridwidth = 1;
-            panel.add(new JLabel("Expiry (MM/YY - 5 chars):"), gbc);
-            gbc.gridx = 1;
-            panel.add(new JLabel("CVV (3 digits):"), gbc);
-
-            gbc.gridx = 0; gbc.gridy = 5;
-            panel.add(txtExpiry, gbc);
-            gbc.gridx = 1;
-            panel.add(txtCvv, gbc);
-
-            JButton btnConfirm = new JButton("Link Card");
+            JButton btnConfirm = new JButton("Verify & Link Card");
             btnConfirm.setBackground(gold);
             btnConfirm.setFont(new Font("Arial", Font.BOLD, 13));
             btnConfirm.addActionListener(ev -> {
@@ -623,19 +635,37 @@ public class checkoutCode extends JPanel {
                             "Invalid Expiry", JOptionPane.WARNING_MESSAGE);
                     return;
                 }
+                if (isCardExpired(exp)) {
+                    JOptionPane.showMessageDialog(dialog,
+                            "This card is expired. Please enter a valid future expiry date.",
+                            "Expired Card", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
                 if (!cvv.matches("^\\d{3}$")) {
                     JOptionPane.showMessageDialog(dialog,
                             "CVV must be exactly 3 digits.",
                             "Invalid CVV", JOptionPane.WARNING_MESSAGE);
                     return;
                 }
+                if (hasSavedCard) {
+                    boolean holderMatches = savedAccountHolder.isEmpty() || savedAccountHolder.equalsIgnoreCase(holder);
+                    boolean numberMatches = savedAccountNumber.equals(digits);
+                    boolean expiryMatches = savedAccountExpiry.isEmpty() || savedAccountExpiry.equals(exp);
+                    boolean cvvMatches = savedAccountCvv.isEmpty() || savedAccountCvv.equals(cvv);
+                    if (!holderMatches || !numberMatches || !expiryMatches || !cvvMatches) {
+                        JOptionPane.showMessageDialog(dialog,
+                                "Entered card details do not match your verified card saved in Account Settings.",
+                                "Card Verification Mismatch", JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+                }
                 linkedCardMasked = "Card (**** **** **** " + digits.substring(12) + ")";
+                btnLinkAccount.setText("Change / Re-verify Card");
                 lblLinkedAccount.setText("Linked: " + linkedCardMasked);
                 dialog.dispose();
             });
 
-            gbc.gridx = 0; gbc.gridy = 6; gbc.gridwidth = 2;
-            panel.add(btnConfirm, gbc);
+            btnConfirm.setBounds(20, 190, 360, 34); panel.add(btnConfirm);
         }
 
         dialog.setContentPane(panel);
@@ -682,14 +712,15 @@ public class checkoutCode extends JPanel {
 
         String userId = (mainFrame != null && mainFrame.getCurrentUser() != null)
                 ? mainFrame.getCurrentUser().getUserId()
-                : "USR-001";
+                : "";
         String courier = (String) cmbCourier.getSelectedItem();
         String voucherCode = (appliedVoucher != null) ? appliedVoucher.getCode() : "";
 
         try {
             String orderId = DatabaseManager.saveCheckoutOrder(
                     userId, checkoutItems, subtotalPhp, shippingPhp, discountPhp, totalPhp,
-                    courier, paymentMethod, paymentAccount, voucherCode
+                    courier, paymentMethod, paymentAccount, voucherCode,
+                    txtRecipientName.getText().trim(), txtPhone.getText().trim(), txtAddress.getText().trim()
             );
 
             if (mainFrame != null) {
@@ -698,11 +729,15 @@ public class checkoutCode extends JPanel {
             }
 
             JOptionPane.showMessageDialog(this,
-                    "Order Placed Successfully!\n"
+                    "Order Placed Successfully!\n\n"
                     + "Order ID: " + orderId + "\n"
-                    + "Courier: " + courier + " (Flat Fee: " + formatMoney(shippingPhp) + ")\n"
+                    + "Items: " + checkoutItems.size() + "\n"
+                    + "Merchandise Subtotal: " + formatMoney(subtotalPhp) + "\n"
+                    + "Shipping: " + formatMoney(shippingPhp) + "\n"
+                    + "Voucher Discount: -" + formatMoney(discountPhp) + "\n"
+                    + "Courier: " + courier + "\n"
                     + "Payment: " + paymentMethod + " (" + paymentAccount + ")\n"
-                    + "Total Paid: " + formatMoney(totalPhp),
+                    + "Order Total: " + formatMoney(totalPhp),
                     "Order Confirmed",
                     JOptionPane.INFORMATION_MESSAGE);
 
@@ -716,13 +751,12 @@ public class checkoutCode extends JPanel {
     }
 
     private JPanel createLabeledField(String labelText, java.awt.Component comp) {
-        JPanel box = new JPanel(new BorderLayout(0, 4));
+        JPanel box = new JPanel(null);
         box.setOpaque(false);
-        box.setAlignmentX(LEFT_ALIGNMENT);
         JLabel lbl = new JLabel(labelText);
         lbl.setFont(new Font("Arial", Font.BOLD, 12));
-        box.add(lbl, BorderLayout.NORTH);
-        box.add(comp, BorderLayout.CENTER);
+        lbl.setBounds(0, 0, 400, 20); box.add(lbl);
+        comp.setBounds(0, 22, 400, 30); box.add(comp);
         return box;
     }
 

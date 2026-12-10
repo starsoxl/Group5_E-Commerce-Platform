@@ -10,7 +10,7 @@ public class Voucher {
     private final int usageLimit;
     private final int usedCount;
     private final String applicableCategory;
-    private final boolean active;
+    private boolean active;
 
     public Voucher(String code, String description, String discountType, double discountValue,
                    double minSpend, double maxDiscount, int usageLimit, int usedCount,
@@ -38,6 +38,7 @@ public class Voucher {
     public int getUsedCount() { return usedCount; }
     public String getApplicableCategory() { return applicableCategory; }
     public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 
     public boolean isAvailable() {
         return active && usedCount < usageLimit;

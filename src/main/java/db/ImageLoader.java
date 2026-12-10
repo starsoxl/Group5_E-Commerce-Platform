@@ -5,6 +5,7 @@ import java.awt.Font;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.net.URI;
 import java.net.URL;
 
 import javax.imageio.ImageIO;
@@ -28,7 +29,7 @@ public class ImageLoader {
                 if (res != null) {
                     img = ImageIO.read(res);
                 } else if (path.startsWith("http://") || path.startsWith("https://")) {
-                    img = ImageIO.read(new URL(path));
+                    img = ImageIO.read(URI.create(path).toURL());
                 }
             }
             if (img != null) {

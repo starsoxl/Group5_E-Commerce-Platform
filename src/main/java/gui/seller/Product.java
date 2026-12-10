@@ -1,62 +1,104 @@
 package gui.seller;
 
 import java.util.*;
+import db.IdGenerator;
 
 public class Product {
 
-    private String id;
+    private String productId;
     private String sellerId;
     private String name;
     private String category;
     private double price;
     private int stock;
     private double rating;
+    private int ratingCount;
     private String description;
     private String imagePath;
     private String colors;
 
     public Product(String name, String category, double price, int stock, String description, String imagePath, String colors) {
-        this("PRD-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(),
-                "", name, category, price, stock, 4.80, description, imagePath, colors);
+        this(IdGenerator.nextProductId(),
+                "", name, category, price, stock, 0.0, 0, description, imagePath, colors);
     }
 
-    public Product(String id, String name, String category, double price, int stock, double rating, String description, String imagePath, String colors) {
-        this(id, "", name, category, price, stock, rating > 0 ? rating : 4.80, description, imagePath, colors);
+    public Product(String productId, String name, String category, double price, int stock, double rating, String description, String imagePath, String colors) {
+        this(productId, "", name, category, price, stock, rating, 0, description, imagePath, colors);
     }
 
-    public Product(String id, String sellerId, String name, String category, double price, int stock, double rating, String description, String imagePath, String colors) {
-        this.id = (id == null || id.trim().isEmpty())
-                ? "PRD-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase()
-                : id.trim();
+    public Product(String productId, String sellerId, String name, String category, double price, int stock, double rating, String description, String imagePath, String colors) {
+        this(productId, sellerId, name, category, price, stock, rating, 0, description, imagePath, colors);
+    }
+
+    public Product(String productId, String sellerId, String name, String category, double price, int stock, double rating, int ratingCount, String description, String imagePath, String colors) {
+        this.productId = (productId == null || productId.trim().isEmpty()) ? IdGenerator.nextProductId() : productId.trim();
+        if (!this.productId.matches("PRD-\\d{3,}")) throw new IllegalArgumentException("Product ID must use PRD-### format.");
+        IdGenerator.observeProductId(this.productId);
         this.sellerId = sellerId == null ? "" : sellerId.trim();
         this.name = name;
         this.category = category;
         this.price = price;
         this.stock = stock;
-        this.rating = rating > 0 ? rating : 4.80; // Default rating for homepage display
+        this.ratingCount = Math.max(0, ratingCount);
+        this.rating = this.ratingCount > 0 ? Math.max(0.0, rating) : 0.0;
         this.description = description;
         this.imagePath = imagePath != null ? imagePath.trim() : "";
         this.colors = (colors == null || colors.trim().isEmpty()) ? "Black,White" : colors.trim();
     }
 
-    public String getId() { return id; }
+    public String getId() { return productId; }
+    public String getProductId() { return productId; }
     public String getSellerId() { return sellerId; }
     public String getName() { return name; }
     public String getCategory() { return category; }
     public double getPrice() { return price; }
     public int getStock() { return stock; }
-    public double getRating() { return rating; }
+    public double getRating() { return ratingCount > 0 ? rating : 0.0; }
+    public int getRatingCount() { return ratingCount; }
+    public boolean hasRatings() { return ratingCount > 0; }
     public String getDescription() { return description; }
     public String getImagePath() { return imagePath; }
     public String getColors() { return colors; }
 
-    public void setId(String id) { this.id = id; }
+    public List<String> getColorList() {
+        List<String> parsed = new ArrayList<>();
+        if (colors != null) {
+            for (String part : colors.split(",")) {
+                String clean = part.trim();
+                if (!clean.isEmpty()) {
+                    parsed.add(clean);
+                }
+            }
+        }
+        if (parsed.isEmpty()) {
+            parsed.add("Black");
+        }
+        return parsed;
+    }
+
+    public String getFormattedRating() {
+        if (ratingCount <= 0) {
+            return "No ratings yet";
+        }
+        return String.format("%.1f ★ (%d)", rating, ratingCount);
+    }
+
+    public void setId(String id) { setProductId(id); }
+    public void setProductId(String productId) {
+        if (productId == null || !productId.trim().matches("PRD-\\d{3,}")) throw new IllegalArgumentException("Product ID must use PRD-### format.");
+        this.productId = productId.trim();
+        IdGenerator.observeProductId(this.productId);
+    }
     public void setSellerId(String sellerId) { this.sellerId = sellerId; }
     public void setName(String name) { this.name = name; }
     public void setCategory(String category) { this.category = category; }
     public void setPrice(double price) { this.price = price; }
     public void setStock(int stock) { this.stock = stock; }
     public void setRating(double rating) { this.rating = rating; }
+    public void setRatingCount(int ratingCount) {
+        this.ratingCount = Math.max(0, ratingCount);
+        if (this.ratingCount == 0) this.rating = 0.0;
+    }
     public void setDescription(String description) { this.description = description; }
     public void setImagePath(String imagePath) { this.imagePath = imagePath != null ? imagePath.trim() : ""; }
     public void setColors(String colors) { this.colors = (colors == null || colors.trim().isEmpty()) ? "Black,White" : colors.trim(); }
@@ -87,7 +129,6 @@ public class Product {
     }
 }
 
-// Binary search by product ID. The list is sorted by ID before searching.
 final class ProductSearch {
     private ProductSearch() { }
 
@@ -112,7 +153,6 @@ final class ProductSearch {
     }
 }
 
-// Merge Sort implementations for price and customer rating.
 final class ProductSorter {
     private ProductSorter() { }
 

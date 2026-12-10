@@ -1,512 +1,267 @@
 package db;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import ds.ProductHashTable;
+import model.Account;
+import model.CartItems;
+import model.Voucher;
 
 public class ShippidieDAO {
-
-    // ==========================================================
-    // DSA
-    // ==========================================================
-
     public static ProductHashTable productTable = new ProductHashTable();
+    private static final Map<String, UserRecord> USERS = new LinkedHashMap<>();
+    private static final Map<Integer, GeneralSettingsRecord> SETTINGS = new LinkedHashMap<>();
+    private static final Map<Integer, AddressRecord> ADDRESSES = new LinkedHashMap<>();
+    private static final Map<Integer, PaymentRecord> PAYMENTS = new LinkedHashMap<>();
 
-    // ==========================================================
-    // DATA MODELS===============================================
-    // ===========
     public static class UserRecord {
         public int userId;
-        public String userIdStr = "USR-001";
-        public String fullName;
-        public String username;
-        public String email;
-        public String password;
-        public String phone;
-        public String gender;
-        public String dob;
-        public String role;
+        public String userIdStr = "";
+        public String fullName = "";
+        public String username = "";
+        public String email = "";
+        public String password = "";
+        public String phone = "";
+        public String gender = "";
+        public String dob = "";
+        public String role = "BUYER";
         public boolean isVerifiedSeller;
-        public String shopName;
-        public String shopCategory;
+        public String shopName = "";
+        public String shopCategory = "";
         public boolean twoFactorEnabled;
     }
-
     public static class ProductRecord {
-        public String productId; // Match schema VARCHAR(50)
-        public int sellerId;
-        public String sellerName;
-        public String name;
-        public String category;
-        public String description;
-        public double pricePhp;
-        public int stock;
-        public double rating;
-        public int ratingCount;
-        public List<String> availableColors = new ArrayList<>();
-        public String mainImagePath;
-        public String thumb1Path;
-        public String thumb2Path;
-        public String thumb3Path;
-
-        public String getId() {
-            return productId;
-        }
-        public int getProductId() {
-            try {
-                return Integer.parseInt(productId.replaceAll("[^0-9]", ""));
-            } catch (Exception e) {
-                return 1;
-            }
-        }
+        public String productId = ""; public int sellerId; public String sellerIdStr = ""; public String sellerName = "";
+        public String name = ""; public String category = ""; public String description = "";
+        public double pricePhp; public int stock; public double rating; public int ratingCount;
+        public List<String> availableColors = new ArrayList<>(); public String mainImagePath = "";
+        public String thumb1Path = ""; public String thumb2Path = ""; public String thumb3Path = "";
+        public String getId() { return productId; }
+        public int getProductId() { try { return Integer.parseInt(productId.replaceAll("[^0-9]", "")); } catch (Exception ex) { return 0; } }
     }
-
     public static class CartRow {
-        public int cartItemId;
-        public String productId;
-        public int sellerId;
-        public String sellerName;
-        public String productName;
-        public String category;
-        public double pricePhp;
-        public int stock;
-        public String selectedVariation;
-        public List<String> availableColors = new ArrayList<>();
-        public String mainImagePath;
-        public int quantity;
-        public boolean selected;
+        public int cartItemId; public String productId = ""; public int sellerId; public String sellerIdStr = ""; public String sellerName = "";
+        public String productName = ""; public String category = ""; public double pricePhp; public int stock;
+        public String selectedVariation = "Default"; public List<String> availableColors = new ArrayList<>();
+        public String mainImagePath = ""; public int quantity = 1; public boolean selected = true;
     }
-
     public static class VoucherRecord {
-        public int voucherId;
-        public String code;
-        public String title;
-        public String category; // "Free Shipping" or "Discount"
-        public String applicableCategory; // "ALL" or specific category
-        public String discountType; // "PERCENT" or "FIXED"
-        public double discountValue;
-        public double maxDiscount;
-        public double minSpend;
-        public int usageLimit;
-        public int usedCount;
-        public boolean isActive;
-        public String validUntil;
+        public int voucherId; public String code = ""; public String title = ""; public String category = "Discount";
+        public String applicableCategory = "ALL"; public String discountType = "FIXED"; public double discountValue;
+        public double maxDiscount; public double minSpend; public int usageLimit; public int usedCount;
+        public boolean isActive; public String validUntil = "";
     }
-
     public static class AddressRecord {
-        public String recipientName;
-        public String contactNumber;
-        public String streetBarangay;
-        public String cityProvince;
-        public String label;
+        public String recipientName = ""; public String contactNumber = ""; public String streetBarangay = "";
+        public String cityProvince = ""; public String label = "Home";
     }
-
     public static class PaymentRecord {
-        public String defaultMethod = "Cash on Delivery";
-        public String gcashNumber = "";
-        public String cardHolder = "";
-        public String cardNumber = "";
-        public String cardExpiry = "";
+        public String defaultMethod = "Cash on Delivery"; public String gcashNumber = "";
+        public String cardHolder = ""; public String cardNumber = ""; public String cardExpiry = "";
     }
-
     public static class GeneralSettingsRecord {
-        public String language = "English";
-        public String region = "Philippines";
-        public String currency = "₱ PHP (Philippine Peso)";
-        public boolean orderUpdates = true;
-        public boolean promoAlerts = true;
-        public boolean cartReminders = false;
-        public boolean emailReceipts = true;
-        public String preferredCourier = "Standard Local (SPX / J&T)";
-        public boolean autoVoucher = true;
-        public boolean showOutOfStock = true;
-        public boolean keepLoggedIn = true;
-        public boolean saveHistory = true;
+        public String language = "English"; public String region = "Philippines"; public String currency = "₱ PHP (Philippine Peso)";
+        public boolean orderUpdates = true; public boolean promoAlerts = true; public boolean cartReminders;
+        public boolean emailReceipts = true; public String preferredCourier = "Standard Local (SPX / J&T)";
+        public boolean autoVoucher = true; public boolean showOutOfStock = true; public boolean keepLoggedIn = true; public boolean saveHistory = true;
     }
 
-    // ==========================================================
-    // USERS & AUTH
-    // ==========================================================
-    public static UserRecord getUserByEmail(String email) {
-        String sql = "SELECT * FROM users WHERE email = ?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, email);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return mapUser(rs);
-                }
+    public static void registerInMemoryUser(String userId, String fullName, String email, String role) {
+        if (userId == null || userId.trim().isEmpty()) return;
+        String cleanId = userId.trim();
+        removeInMemoryUser(cleanId);
+
+        UserRecord record = new UserRecord();
+        record.userIdStr = cleanId;
+        try { record.userId = Integer.parseInt(cleanId.replaceAll("[^0-9]", "")); } catch (NumberFormatException ex) { record.userId = 0; }
+        record.fullName = fullName == null ? "" : fullName;
+        record.email = email == null ? "" : email;
+        record.role = role == null ? "BUYER" : role;
+        USERS.put(record.email.toLowerCase(), record);
+    }
+
+    public static void removeInMemoryUser(String userId) {
+        if (userId == null || userId.trim().isEmpty()) return;
+        String cleanId = userId.trim();
+        int numericId = 0;
+        try { numericId = Integer.parseInt(cleanId.replaceAll("[^0-9]", "")); } catch (NumberFormatException ignored) { }
+
+        Iterator<Map.Entry<String, UserRecord>> it =
+            USERS.entrySet().iterator();
+        while (it.hasNext()) {
+            UserRecord rec = it.next().getValue();
+            if (rec != null && (cleanId.equalsIgnoreCase(rec.userIdStr) || (numericId > 0 && rec.userId == numericId))) {
+                it.remove();
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
-        return null;
+        if (numericId > 0) {
+            SETTINGS.remove(numericId);
+            ADDRESSES.remove(numericId);
+            PAYMENTS.remove(numericId);
+        }
+    }
+
+    public static UserRecord getUserByEmail(String email) {
+        return email == null ? null : USERS.get(email.toLowerCase());
     }
 
     public static UserRecord getUserById(int userId) {
-        String sql = "SELECT * FROM users WHERE user_id = ?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return mapUser(rs);
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
+        for (UserRecord user : USERS.values()) if (user.userId == userId) return user;
+        String formattedId = String.format("USR-%03d", userId);
+        Account acc = DatabaseManager.loadAccountById(formattedId);
+        if (acc != null) {
+            registerInMemoryUser(acc.getUserId(), acc.getFullName(), acc.getEmail(), acc.getRole());
+            return USERS.get(acc.getEmail().toLowerCase());
         }
         return null;
     }
 
-    private static UserRecord mapUser(ResultSet rs) throws SQLException {
-        UserRecord u = new UserRecord();
-        u.userIdStr = rs.getString("user_id");
-        try {
-            u.userId = Integer.parseInt(u.userIdStr.replaceAll("[^0-9]", ""));
-        } catch (Exception e) {
-            u.userId = 1;
-        }
-        u.fullName = rs.getString("full_name");
-        u.email = rs.getString("email");
-        u.password = rs.getString("password");
-        u.phone = rs.getString("phone");
-        u.role = rs.getString("role");
-        u.isVerifiedSeller = "SELLER".equalsIgnoreCase(u.role);
-        return u;
-    }
+    public static List<ProductRecord> getHomeProducts() { return loadAllProducts(); }
 
-    public static boolean updateUserProfile(int userId, String fullName, String username, String email, String phone, String gender, String dob) {
-        String sql = "UPDATE users SET full_name=?, email=?, phone=? WHERE user_id=?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, fullName);
-            ps.setString(2, email);
-            ps.setString(3, phone);
-            ps.setString(4, "USR-001");
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    public static boolean updateUserPasswordAnd2FA(int userId, String newPassword, boolean twoFactorEnabled) {
-        String sql = "UPDATE users SET password=? WHERE user_id=?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, newPassword);
-            ps.setString(2, "USR-001");
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    public static boolean updateTwoFactorOnly(int userId, boolean twoFactorEnabled) {
-        return true;
-    }
-
-    public static boolean approveSellerVerification(int userId, String shopName, String shopCategory, String idType, String idNumber) {
-        return true;
-    }
-
-    // ==========================================================
-    // PRODUCTS (Home Page & Product View)
-    // ==========================================================
-    public static List<ProductRecord> getHomeProducts() {
+    public static List<ProductRecord> loadAllProducts() {
         List<ProductRecord> list = new ArrayList<>();
-        String sql = "SELECT p.*, s.store_name AS seller_display " +
-                     "FROM products p " +
-                     "LEFT JOIN sellers s ON p.seller_id = s.seller_id";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                ProductRecord p = new ProductRecord();
-                p.productId = rs.getString("product_id"); // e.g., "PRD-001"
-                p.sellerName = rs.getString("seller_display");
-                p.name = rs.getString("name");
-                p.category = rs.getString("category");
-                p.description = rs.getString("description");
-                p.pricePhp = rs.getDouble("price");
-                p.stock = rs.getInt("stock");
-                p.rating = rs.getDouble("rating");
-                p.mainImagePath = rs.getString("image_path");
-
-                String rawColors = rs.getString("colors");
-                if (rawColors != null && !rawColors.trim().isEmpty()) {
-                    for (String c : rawColors.split(",")) {
-                        String trimmed = c.trim();
-                        if (!trimmed.isEmpty()) {
-                            p.availableColors.add(trimmed);
-                        }
-                    }
+        for (gui.seller.Product source : DatabaseManager.loadAllProducts()) {
+            ProductRecord record = new ProductRecord();
+            record.productId = source.getId();
+            record.sellerIdStr = source.getSellerId();
+            record.name = source.getName();
+            record.category = source.getCategory();
+            record.description = source.getDescription();
+            record.pricePhp = source.getPrice();
+            record.stock = source.getStock();
+            record.rating = source.getRating();
+            record.mainImagePath = source.getImagePath();
+            String colors = source.getColors();
+            if (colors != null) {
+                for (String color : colors.split(",")) {
+                    if (!color.trim().isEmpty()) record.availableColors.add(color.trim());
                 }
-                if (p.availableColors.isEmpty()) {
-                    p.availableColors.add("Black");
-                }
-                list.add(p);
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
+            list.add(record);
         }
         return list;
     }
 
-    public static List<ProductRecord> loadAllProducts() {
-        return getHomeProducts();
-    }
-
     public static String getProductImagePath(String productId) {
-        String sql = "SELECT image_path FROM products WHERE product_id = ?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, productId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getString("image_path");
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return "";
+        return DatabaseManager.getProductImagePath(productId);
     }
 
-    // ==========================================================
-    // CART OPERATIONS (Aligned with database schema)
-    // ==========================================================
-    public static List<CartRow> getCartItems(int userId) {
+    public static List<CartRow> getCartItems(String userId) {
         List<CartRow> rows = new ArrayList<>();
-        
-        // EMERGENCY FALLBACK FOR EVALUATION: Hardcode pre-seeded items so the cart never fails to display
-        CartRow r1 = new CartRow();
-        r1.cartItemId = 1;
-        r1.productId = "PRD-001";
-        r1.sellerId = 1;
-        r1.sellerName = "Shippidie Official Store";
-        r1.productName = "Wireless Mechanical Keyboard";
-        r1.category = "Electronics & Gadgets";
-        r1.pricePhp = 2499.00;
-        r1.stock = 15;
-        r1.selectedVariation = "Black";
-        r1.mainImagePath = "";
-        r1.quantity = 1;
-        r1.selected = true;
-        r1.availableColors = List.of("Black", "White");
-        rows.add(r1);
-
-        CartRow r2 = new CartRow();
-        r2.cartItemId = 2;
-        r2.productId = "PRD-002";
-        r2.sellerId = 1;
-        r2.sellerName = "Shippidie Official Store";
-        r2.productName = "Heavyweight Canvas Tote Bag";
-        r2.category = "Fashion & Apparel";
-        r2.pricePhp = 349.00;
-        r2.stock = 40;
-        r2.selectedVariation = "White";
-        r2.mainImagePath = "";
-        r2.quantity = 2;
-        r2.selected = true;
-        r2.availableColors = List.of("Black", "White", "Beige");
-        rows.add(r2);
-
-        CartRow r3 = new CartRow();
-        r3.cartItemId = 3;
-        r3.productId = "PRD-003";
-        r3.sellerId = 1;
-        r3.sellerName = "Shippidie Official Store";
-        r3.productName = "Insulated Stainless Tumbler 32oz";
-        r3.category = "Home & Living";
-        r3.pricePhp = 599.00;
-        r3.stock = 25;
-        r3.selectedVariation = "Black";
-        r3.mainImagePath = "";
-        r3.quantity = 1;
-        r3.selected = true;
-        r3.availableColors = List.of("Black", "Blue", "Pink");
-        rows.add(r3);
-
+        for (CartItems item : DatabaseManager.loadCartItems(userId)) {
+            CartRow row = new CartRow();
+            row.cartItemId = item.getCartItemId();
+            row.productId = item.getProductId();
+            row.sellerIdStr = item.getSellerId();
+            row.productName = item.getProductName();
+            row.category = item.getCategory();
+            row.pricePhp = item.getUnitPrice();
+            row.stock = item.getStock();
+            row.selectedVariation = item.getSelectedColor();
+            row.quantity = item.getQuantity();
+            row.mainImagePath = item.getImagePath();
+            row.selected = DatabaseManager.isCartItemSelected(item.getCartItemId());
+            if (item.getAvailableColors() != null) {
+                row.availableColors = new ArrayList<>(Arrays.asList(item.getAvailableColors().split(",")));
+            }
+            rows.add(row);
+        }
         return rows;
     }
 
-    public static void addToCart(int userId, String productId, String selectedColor, int quantity) {
-        String sql = "INSERT INTO cart_items (user_id, product_id, selected_color, quantity, created_at) " +
-                     "VALUES (?, ?, ?, ?, NOW())";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            // Note: If user_id column in database is VARCHAR (e.g. 'USR-001'), 
-            // use ps.setString(1, "USR-001"); otherwise use ps.setInt(1, userId);
-            ps.setString(1, "USR-001"); 
-            ps.setString(2, productId);
-            ps.setString(3, selectedColor);
-            ps.setInt(4, quantity);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
+    public static void addToCart(String userId, String productId, String selectedColor, int quantity) {
+        try {
+            DatabaseManager.addToCart(userId, productId, selectedColor, quantity);
+        } catch (SQLException ex) {
+            ex.printStackTrace();
         }
     }
 
     public static boolean addToCart(int userId, int productIdInt, String variation, int quantity) {
-        String productId = "PRD-00" + productIdInt;
-        addToCart(userId, productId, variation, quantity);
-        return true; // Return true after executing
+        addToCart(String.format("USR-%03d", userId), String.format("PRD-%03d", productIdInt), variation, quantity);
+        return true;
     }
 
     public static void updateCartItemQuantity(int cartItemId, int quantity) {
-        String sql = "UPDATE cart_items SET quantity = ? WHERE cart_item_id = ?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, quantity);
-            ps.setInt(2, cartItemId);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
+        try {
+            DatabaseManager.updateCartQuantity(cartItemId, quantity);
+        } catch (SQLException ex) {
+            ex.printStackTrace();
         }
     }
 
     public static void updateCartItemSelected(int cartItemId, boolean selected) {
-        // Table doesn't have a 'selected' flag, safe no-op or handled in memory
+        DatabaseManager.updateCartSelected(cartItemId, selected);
     }
 
-    public static void updateCartItemVariation(int cartItemId, String newVariation) {
-        String sql = "UPDATE cart_items SET selected_color = ? WHERE cart_item_id = ?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, newVariation);
-            ps.setInt(2, cartItemId);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
+    public static void updateCartItemVariation(int cartItemId, String variation) {
+        DatabaseManager.updateCartVariation(cartItemId, variation);
     }
 
     public static void deleteCartItem(int cartItemId) {
-        String sql = "DELETE FROM cart_items WHERE cart_item_id = ?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, cartItemId);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
+        try {
+            DatabaseManager.removeCartItem(cartItemId);
+        } catch (SQLException ex) {
+            ex.printStackTrace();
         }
     }
 
-    // ==========================================================
-    // ADMIN-CONFIGURED VOUCHERS
-    // ==========================================================
+    public static void clearUserCart(String userId) {
+        try {
+            DatabaseManager.clearUserCart(userId);
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+        }
+    }
+
+    public static void removeCartItems(String userId, Map<Integer, String> purchasedItemsById) {
+        if (userId == null || purchasedItemsById == null) return;
+        for (Integer cartItemId : purchasedItemsById.keySet()) {
+            deleteCartItem(cartItemId);
+        }
+    }
+
     public static List<VoucherRecord> getAvailableVouchers() {
         List<VoucherRecord> list = new ArrayList<>();
-        String sql = "SELECT * FROM vouchers WHERE is_active = 1 AND used_count < usage_limit ORDER BY voucher_code ASC";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                list.add(mapVoucher(rs));
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
+        for (Voucher v : DatabaseManager.loadActiveVouchers()) {
+            list.add(toRecord(v));
         }
         return list;
     }
 
     public static VoucherRecord findVoucherByCode(String code) {
-        String sql = "SELECT * FROM vouchers WHERE UPPER(voucher_code) = UPPER(?)";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, code.trim());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return mapVoucher(rs);
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return null;
+        Voucher v = DatabaseManager.findVoucherByCode(code);
+        return v == null ? null : toRecord(v);
     }
 
-    public static boolean adminSaveVoucher(VoucherRecord v) {
-        return true;
+    private static VoucherRecord toRecord(Voucher v) {
+        VoucherRecord rec = new VoucherRecord();
+        rec.code = v.getCode();
+        rec.title = v.getDescription();
+        rec.applicableCategory = v.getApplicableCategory();
+        rec.discountType = v.getDiscountType();
+        rec.discountValue = v.getDiscountValue();
+        rec.maxDiscount = v.getMaxDiscount();
+        rec.minSpend = v.getMinSpend();
+        rec.usageLimit = v.getUsageLimit();
+        rec.usedCount = v.getUsedCount();
+        rec.isActive = v.isActive();
+        return rec;
     }
 
-    private static VoucherRecord mapVoucher(ResultSet rs) throws SQLException {
-        VoucherRecord v = new VoucherRecord();
-        v.voucherId = 1;
-        v.code = rs.getString("voucher_code");
-        v.title = rs.getString("description");
-        v.category = "Discount";
-        v.applicableCategory = rs.getString("applicable_category");
-        v.discountType = rs.getString("discount_type");
-        v.discountValue = rs.getDouble("discount_value");
-        v.maxDiscount = rs.getDouble("max_discount");
-        v.minSpend = rs.getDouble("min_spend");
-        v.usageLimit = rs.getInt("usage_limit");
-        v.usedCount = rs.getInt("used_count");
-        v.isActive = rs.getBoolean("is_active");
-        v.validUntil = "2027-12-31";
-        return v;
-    }
-
-    // ==========================================================
-    // BUYER ACCOUNT SETTINGS & ORDERS STUBS
-    // ==========================================================
-    public static AddressRecord getBuyerAddress(int userId) {
-        AddressRecord def = new AddressRecord();
-        def.recipientName = "Sample Buyer";
-        def.contactNumber = "09170000002";
-        def.streetBarangay = "123 Rizal Street, Brgy. Poblacion";
-        def.cityProvince = "Biñan City, Laguna";
-        def.label = "Home";
-        return def;
-    }
-
+    public static AddressRecord getBuyerAddress(int userId) { return ADDRESSES.getOrDefault(userId, new AddressRecord()); }
     public static boolean saveBuyerAddress(int userId, String recipient, String contact, String street, String city) {
-        return true;
+        AddressRecord a = new AddressRecord(); a.recipientName = recipient; a.contactNumber = contact; a.streetBarangay = street; a.cityProvince = city; ADDRESSES.put(userId, a); return true;
     }
-
-    public static PaymentRecord getBuyerPayment(int userId) {
-        return new PaymentRecord();
-    }
-
-    public static boolean saveBuyerPayment(int userId, PaymentRecord p) {
-        return true;
-    }
-
-    public static String getBuyerOrdersSummaryText(int userId) {
-        return "No orders placed yet. Start shopping on the Home page!";
-    }
-
-    public static GeneralSettingsRecord getGeneralSettings(int userId) {
-        return new GeneralSettingsRecord();
-    }
-
-    public static boolean saveGeneralSettings(int userId, GeneralSettingsRecord gs) {
-        return true;
-    }
-
-    public static boolean placeOrder(
-            int userId,
-            String recipientName,
-            String contactNumber,
-            String deliveryAddress,
-            String courier,
-            String paymentMethod,
-            String paymentMasked,
-            List<CartRow> items,
-            double subtotalPhp,
-            double shippingFeePhp,
-            String voucherCode,
-            double voucherDiscountPhp,
-            double totalPhp) {
-        return true;
-    }
+    public static PaymentRecord getBuyerPayment(int userId) { return PAYMENTS.getOrDefault(userId, new PaymentRecord()); }
+    public static boolean saveBuyerPayment(int userId, PaymentRecord payment) { PAYMENTS.put(userId, payment); return true; }
+    public static String getBuyerOrdersSummaryText(int userId) { return "View your order history in Buyer Account Settings."; }
+    public static GeneralSettingsRecord getGeneralSettings(int userId) { return SETTINGS.computeIfAbsent(userId, key -> new GeneralSettingsRecord()); }
+    public static boolean saveGeneralSettings(int userId, GeneralSettingsRecord settings) { SETTINGS.put(userId, settings); return true; }
 }

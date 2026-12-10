@@ -1,26 +1,16 @@
 package gui.seller;
 
-import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
 import java.sql.SQLException;
 import java.util.LinkedList;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -29,385 +19,225 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.ListSelectionModel;
-import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 import db.DatabaseManager;
+import db.IdGenerator;
 import gui.MainFrame;
 
+/** Seller product maintenance screen using the lesson's null-layout approach. */
 public class ProductListing extends JPanel implements ActionListener {
-
     private final MainFrame mainFrame;
+    private final LinkedList<Product> productList = new LinkedList<>();
+    private final DefaultListModel<String> listModel = new DefaultListModel<>();
+    private final JList<String> listProducts = new JList<>(listModel);
+    private final JTextField txtName = new JTextField();
+    private final JTextField txtPrice = new JTextField();
+    private final JTextField txtStock = new JTextField();
+    private final JTextField txtImagePath = new JTextField();
+    private final JTextField txtColors = new JTextField();
+    private final JComboBox<String> cmbCategory = new JComboBox<>(buildCategoryOptions());
+    private final JTextArea txtDescription = new JTextArea();
+    private final JButton btnAdd = new JButton("Add Product");
+    private final JButton btnUpdate = new JButton("Update Product");
+    private final JButton btnDelete = new JButton("Delete Product");
+    private final JButton btnClear = new JButton("Clear Fields");
+    private final JButton btnBrowseImage = new JButton("Browse");
 
-    private JTextField txtName, txtPrice, txtStock, txtImagePath, txtColors;
-    private JComboBox<String> cmbCategory;
-    private JTextArea txtDescription;
-
-    private DefaultListModel<String> listModel;
-    private JList<String> listProducts;
-    private LinkedList<Product> productList;
-
-    private JButton btnAdd, btnUpdate, btnDelete, btnClear, btnClearFields, btnBrowseImage;
-
-    public ProductListing() {
-        this(null);
+    private static String[] buildCategoryOptions() {
+        String[] options = new String[DatabaseManager.SHOPPING_CATEGORIES.length + 1];
+        options[0] = "Select category";
+        System.arraycopy(DatabaseManager.SHOPPING_CATEGORIES, 0, options, 1, DatabaseManager.SHOPPING_CATEGORIES.length);
+        return options;
     }
+
+    public ProductListing() { this(null); }
 
     public ProductListing(MainFrame mainFrame) {
         this.mainFrame = mainFrame;
-
-        setLayout(new BorderLayout(15, 15));
+        setLayout(null);
         setBackground(new Color(222, 213, 191));
-        setBorder(new EmptyBorder(24, 30, 24, 30));
 
         JLabel lblTitle = new JLabel("Product Listing");
-        lblTitle.setFont(new Font("Arial", Font.BOLD, 25));
+        lblTitle.setFont(new Font("Arial", Font.BOLD, 24));
+        lblTitle.setForeground(new Color(114, 42, 53));
+        lblTitle.setBounds(25, 12, 400, 30);
+        add(lblTitle);
 
         JLabel lblSubtitle = new JLabel("Add, update, and manage the products in your shop.");
-        lblSubtitle.setFont(new Font("Arial", Font.PLAIN, 14));
+        lblSubtitle.setBounds(25, 42, 500, 20);
+        add(lblSubtitle);
 
-        JPanel heading = new JPanel();
-        heading.setOpaque(false);
-        heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
-        heading.add(lblTitle);
-        heading.add(Box.createVerticalStrut(6));
-        heading.add(lblSubtitle);
-        add(heading, BorderLayout.NORTH);
+        addField("Product Name", txtName, 25, 72, 300);
+        addField("Category", cmbCategory, 25, 124, 300);
+        addField("Price (PHP)", txtPrice, 25, 176, 300);
+        addField("Stock", txtStock, 25, 228, 300);
+        addField("Available Colors (comma-separated)", txtColors, 25, 280, 300);
+        addField("Image Path", txtImagePath, 25, 332, 210);
+        btnBrowseImage.setBounds(240, 352, 85, 26);
+        btnBrowseImage.setFocusPainted(false);
+        add(btnBrowseImage);
 
-        productList = new LinkedList<>();       
-        listModel = new DefaultListModel<>();   
-
-        if (this.mainFrame != null) {
-            for (Product existing : this.mainFrame.getProductCatalog()) {
-                productList.add(existing);
-                listModel.addElement(formatProductDisplay(existing));
-            }
-        }
-
-        JPanel content = new JPanel(new GridLayout(1, 2, 18, 0));
-        content.setOpaque(false);
-
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(Color.WHITE);
-        form.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(225, 230, 238)),
-                new EmptyBorder(18, 18, 18, 18)));
-
-        txtName = new JTextField(18);
-        
-        cmbCategory = new JComboBox<>(DatabaseManager.SHOPPING_CATEGORIES);
-        cmbCategory.setBackground(Color.WHITE);
-
-        txtPrice = new JTextField(18);
-        txtStock = new JTextField(18);
-        txtImagePath = new JTextField(12);
-        txtColors = new JTextField("Black,White", 18);
-        txtDescription = new JTextArea(3, 18);
+        JLabel lblDescription = new JLabel("Description");
+        lblDescription.setBounds(25, 384, 300, 18);
+        add(lblDescription);
         txtDescription.setLineWrap(true);
         txtDescription.setWrapStyleWord(true);
+        JScrollPane descriptionScroll = new JScrollPane(txtDescription);
+        descriptionScroll.setBounds(25, 404, 300, 72);
+        add(descriptionScroll);
 
-        btnBrowseImage = new JButton("Browse...");
-        btnBrowseImage.setFont(new Font("Arial", Font.BOLD, 11));
-        btnBrowseImage.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            int result = chooser.showOpenDialog(this);
-            if (result == JFileChooser.APPROVE_OPTION) {
-                File file = chooser.getSelectedFile();
-                txtImagePath.setText(file.getAbsolutePath());
-            }
-        });
-
-        JPanel imageRow = new JPanel(new BorderLayout(6, 0));
-        imageRow.setOpaque(false);
-        imageRow.add(txtImagePath, BorderLayout.CENTER);
-        imageRow.add(btnBrowseImage, BorderLayout.EAST);
-
-        int row = 0;
-        addField(form, row++, "Product Name", txtName);
-        addField(form, row++, "Category", cmbCategory);
-        addField(form, row++, "Price (PHP)", txtPrice);
-        addField(form, row++, "Stock Quantity", txtStock);
-        addField(form, row++, "Image File / Path", imageRow);
-        addField(form, row++, "Available Colors", txtColors);
-        addField(form, row++, "Description", new JScrollPane(txtDescription));
-
-        JPanel formButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        formButtons.setOpaque(false);
-
-        btnAdd = new JButton("Add Product");
-        btnUpdate = new JButton("Update");
-        btnClearFields = new JButton("Clear Fields");
-
-        styleButton(btnAdd, new Color(114, 42, 53), Color.WHITE);
-        styleButton(btnUpdate, new Color(230, 234, 241), new Color(45, 55, 72));
-        styleButton(btnClearFields, new Color(230, 234, 241), new Color(45, 55, 72));
-
-        formButtons.add(btnAdd);
-        formButtons.add(btnUpdate);
-        formButtons.add(btnClearFields);
-
-        GridBagConstraints buttonC = new GridBagConstraints();
-        buttonC.gridx = 0;
-        buttonC.gridy = row;
-        buttonC.gridwidth = 2;
-        buttonC.anchor = GridBagConstraints.WEST;
-        buttonC.insets = new Insets(12, 4, 4, 4);
-        form.add(formButtons, buttonC);
-
-        JPanel listPanel = new JPanel(new BorderLayout(8, 8));
-        listPanel.setBackground(Color.WHITE);
-        listPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(225, 230, 238)),
-                new EmptyBorder(18, 18, 18, 18)));
+        styleButton(btnAdd, 25, 492, 145);
+        styleButton(btnUpdate, 180, 492, 145);
+        styleButton(btnDelete, 25, 534, 145);
+        styleButton(btnClear, 180, 534, 145);
 
         JLabel lblProducts = new JLabel("Your Products");
-        lblProducts.setFont(new Font("Arial", Font.BOLD, 16));
-        lblProducts.setForeground(new Color(114, 42, 53));
-        listPanel.add(lblProducts, BorderLayout.NORTH);
-
-        listProducts = new JList<>(listModel);
-        listProducts.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        listProducts.setFont(new Font("Arial", Font.PLAIN, 13));
-        listProducts.setFixedCellHeight(42);
-        listProducts.setBorder(new EmptyBorder(5, 5, 5, 5));
-
-        listProducts.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                loadSelectedProduct();
-            }
-        });
-
-        listPanel.add(new JScrollPane(listProducts), BorderLayout.CENTER);
-
-        JPanel listButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        listButtons.setOpaque(false);
-
-        btnDelete = new JButton("Delete Selected");
-        btnClear = new JButton("Clear All");
-
-        styleButton(btnDelete, new Color(190, 55, 55), Color.WHITE);
-        styleButton(btnClear, new Color(230, 234, 241), new Color(45, 55, 72));
-
-        listButtons.add(btnDelete);
-        listButtons.add(btnClear);
-        listPanel.add(listButtons, BorderLayout.SOUTH);
-
-        content.add(form);
-        content.add(listPanel);
-        add(content, BorderLayout.CENTER);
+        lblProducts.setFont(new Font("Arial", Font.BOLD, 18));
+        lblProducts.setBounds(375, 72, 400, 24);
+        add(lblProducts);
+        JScrollPane productScroll = new JScrollPane(listProducts);
+        productScroll.setBounds(375, 100, 490, 468);
+        add(productScroll);
 
         btnAdd.addActionListener(this);
         btnUpdate.addActionListener(this);
         btnDelete.addActionListener(this);
         btnClear.addActionListener(this);
-        btnClearFields.addActionListener(this);
+        btnBrowseImage.addActionListener(this);
+        listProducts.addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) loadSelectedProduct(); });
+        loadProducts();
     }
 
-    private String formatProductDisplay(Product p) {
-        return p.getName() + " | " + p.getCategory()
-                + " | ₱" + p.getPrice()
-                + " | Stock: " + p.getStock()
-                + " | Colors: " + p.getColors();
-    }
-
-    private void addField(JPanel panel, int row, String label, JComponent field) {
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(6, 4, 6, 4);
-        c.anchor = GridBagConstraints.NORTHWEST;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.gridx = 0;
-        c.gridy = row;
-        c.weightx = 0;
-
+    private void addField(String label, java.awt.Component field, int x, int y, int width) {
         JLabel lbl = new JLabel(label);
-        lbl.setFont(new Font("Arial", Font.BOLD, 12));
-        lbl.setForeground(new Color(114, 42, 53));
-        panel.add(lbl, c);
-
-        c.gridx = 1;
-        c.weightx = 1;
-
-        if (field instanceof JScrollPane) {
-            c.ipady = 30;
-        }
-
-        panel.add(field, c);
+        lbl.setBounds(x, y, 320, 18);
+        add(lbl);
+        field.setBounds(x, y + 20, width, 26);
+        add(field);
     }
 
-    private void styleButton(JButton button, Color background, Color foreground) {
-        button.setFont(new Font("Arial", Font.BOLD, 12));
-        button.setBackground(background);
-        button.setForeground(foreground);
+    private void styleButton(JButton button, int x, int y, int width) {
+        button.setBounds(x, y, width, 34);
+        button.setBackground(new Color(114, 42, 53));
+        button.setForeground(Color.WHITE);
         button.setFocusPainted(false);
-        button.setBorder(new EmptyBorder(8, 12, 8, 12));
+        add(button);
     }
 
-    @Override
-    public void actionPerformed(ActionEvent e) {
-        if (e.getSource() == btnAdd) {
-            String name = txtName.getText().trim();
-            String category = (String) cmbCategory.getSelectedItem();
-            String price = txtPrice.getText().trim();
-            String stock = txtStock.getText().trim();
-            String imagePath = txtImagePath.getText().trim();
-            String colors = txtColors.getText().trim();
-            String description = txtDescription.getText().trim();
-
-            if (!name.isEmpty() && !price.isEmpty() && !stock.isEmpty()) {
-                try {
-                    double productPrice = Double.parseDouble(price);
-                    int productStock = Integer.parseInt(stock);
-
-                    if (productPrice >= 0 && productStock >= 0) {
-                        Seller currentSeller = (mainFrame != null) ? mainFrame.getCurrentSeller() : null;
-                        String sellerId = (currentSeller != null) ? currentSeller.getSellerId() : "SLR-001";
-
-                        Product newProduct = new Product(
-                                "PRD-" + System.currentTimeMillis() % 100000,
-                                sellerId, name, category, productPrice, productStock,
-                                4.80, description, imagePath, colors
-                        );
-
-                        DatabaseManager.saveProduct(newProduct);
-
-                        productList.add(newProduct); 
-                        listModel.addElement(formatProductDisplay(newProduct)); 
-
-                        if (mainFrame != null) {
-                            mainFrame.reloadProductCatalog();
-                        }
-
-                        clearFields();
-                        JOptionPane.showMessageDialog(this, "Product added and saved to database successfully.");
-                    } else {
-                        JOptionPane.showMessageDialog(this, "Price and stock cannot be negative.", "Error", JOptionPane.ERROR_MESSAGE);
-                    }
-                } catch (NumberFormatException | SQLException ex) {
-                    JOptionPane.showMessageDialog(this, "Error saving product: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            } else {
-                JOptionPane.showMessageDialog(this, "Complete product name, price, and stock.", "Error", JOptionPane.ERROR_MESSAGE);
-            }
-
-        } else if (e.getSource() == btnUpdate) {
-            int indexSelected = listProducts.getSelectedIndex();
-            if (indexSelected != -1) {
-                String name = txtName.getText().trim();
-                String category = (String) cmbCategory.getSelectedItem();
-                String price = txtPrice.getText().trim();
-                String stock = txtStock.getText().trim();
-                String imagePath = txtImagePath.getText().trim();
-                String colors = txtColors.getText().trim();
-                String description = txtDescription.getText().trim();
-
-                if (!name.isEmpty() && !price.isEmpty() && !stock.isEmpty()) {
-                    try {
-                        double productPrice = Double.parseDouble(price);
-                        int productStock = Integer.parseInt(stock);
-
-                        if (productPrice >= 0 && productStock >= 0) {
-                            Product existing = productList.get(indexSelected);
-                            existing.setName(name);
-                            existing.setCategory(category);
-                            existing.setPrice(productPrice);
-                            existing.setStock(productStock);
-                            existing.setImagePath(imagePath);
-                            existing.setColors(colors);
-                            existing.setDescription(description);
-
-                            DatabaseManager.saveProduct(existing);
-
-                            listModel.set(indexSelected, formatProductDisplay(existing)); 
-                            listProducts.setSelectedIndex(indexSelected);
-
-                            if (mainFrame != null) {
-                                mainFrame.reloadProductCatalog();
-                            }
-
-                            JOptionPane.showMessageDialog(this, "Product updated in database successfully.");
-                        } else {
-                            JOptionPane.showMessageDialog(this, "Price and stock cannot be negative.", "Error", JOptionPane.ERROR_MESSAGE);
-                        }
-                    } catch (NumberFormatException | SQLException ex) {
-                        JOptionPane.showMessageDialog(this, "Error updating product: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                    }
-                } else {
-                    JOptionPane.showMessageDialog(this, "Complete required product info.", "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            } else {
-                JOptionPane.showMessageDialog(this, "Select a product first before updating.", "Error", JOptionPane.ERROR_MESSAGE);
-            }
-
-        } else if (e.getSource() == btnDelete) {
-            int indexSelected = listProducts.getSelectedIndex();
-            if (indexSelected != -1) {
-                Product removed = productList.get(indexSelected);
-                try {
-                    DatabaseManager.deleteProduct(removed.getId());
-                    productList.remove(indexSelected); 
-                    listModel.removeElementAt(indexSelected); 
-
-                    if (mainFrame != null) {
-                        mainFrame.reloadProductCatalog();
-                    }
-                    clearFields();
-                    JOptionPane.showMessageDialog(this, "Product deleted successfully.");
-                } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(this, "Error deleting product: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            } else {
-                JOptionPane.showMessageDialog(this, "Select a product first before deleting.", "Error", JOptionPane.ERROR_MESSAGE);
-            }
-
-        } else if (e.getSource() == btnClear) {
-            if (!productList.isEmpty()) {
-                int confirm = JOptionPane.showConfirmDialog(this, "Remove all products?", "Confirm Clear", JOptionPane.YES_NO_OPTION);
-                if (confirm == JOptionPane.YES_OPTION) {
-                    try {
-                        for (Product p : productList) {
-                            DatabaseManager.deleteProduct(p.getId());
-                        }
-                        if (mainFrame != null) {
-                            mainFrame.reloadProductCatalog();
-                        }
-                        productList.clear();
-                        listModel.clear();
-                        clearFields();
-                    } catch (SQLException ex) {
-                        JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                    }
-                }
-            } else {
-                JOptionPane.showMessageDialog(this, "There are no products to clear.");
-            }
-
-        } else if (e.getSource() == btnClearFields) {
-            clearFields();
+    public void loadProducts() {
+        productList.clear();
+        listModel.clear();
+        if (mainFrame != null && mainFrame.getCurrentSeller() != null) {
+            productList.addAll(DatabaseManager.loadProductsBySellerId(mainFrame.getCurrentSeller().getSellerId()));
+        } else if (mainFrame == null) {
+            productList.addAll(DatabaseManager.loadAllProducts());
+        }
+        for (Product product : productList) {
+            listModel.addElement(product.getId() + " | " + product.getName()
+                    + " | PHP " + String.format("%.2f", product.getPrice())
+                    + " | Stock: " + product.getStock());
         }
     }
 
     private void loadSelectedProduct() {
-        int indexSelected = listProducts.getSelectedIndex();
-        if (indexSelected != -1) {
-            Product selected = productList.get(indexSelected);
-            txtName.setText(selected.getName());
-            cmbCategory.setSelectedItem(selected.getCategory());
-            txtPrice.setText(String.valueOf(selected.getPrice()));
-            txtStock.setText(String.valueOf(selected.getStock()));
-            txtImagePath.setText(selected.getImagePath());
-            txtColors.setText(selected.getColors());
-            txtDescription.setText(selected.getDescription() != null ? selected.getDescription() : "");
+        int index = listProducts.getSelectedIndex();
+        if (index < 0 || index >= productList.size()) return;
+        Product product = productList.get(index);
+        txtName.setText(product.getName());
+        txtPrice.setText(String.valueOf(product.getPrice()));
+        txtStock.setText(String.valueOf(product.getStock()));
+        txtImagePath.setText(product.getImagePath());
+        txtColors.setText(product.getColors());
+        txtDescription.setText(product.getDescription());
+        cmbCategory.setSelectedItem(product.getCategory());
+    }
+
+    private Product createProduct(String id) {
+        if (mainFrame != null && mainFrame.getCurrentSeller() == null) {
+            throw new IllegalArgumentException("Please configure and save your Seller Account first before managing products.");
+        }
+        String name = txtName.getText().trim();
+        String priceText = txtPrice.getText().trim();
+        String stockText = txtStock.getText().trim();
+        if (name.isEmpty() || priceText.isEmpty() || stockText.isEmpty()) {
+            throw new IllegalArgumentException("Complete product name, price, and stock.");
+        }
+        if ("Select category".equals(cmbCategory.getSelectedItem())) {
+            throw new IllegalArgumentException("Select a product category.");
+        }
+        double price = Double.parseDouble(priceText);
+        int stock = Integer.parseInt(stockText);
+        if (price <= 0) {
+            throw new IllegalArgumentException("Price must be greater than PHP 0.00.");
+        }
+        if (stock < 0) {
+            throw new IllegalArgumentException("Stock cannot be negative.");
+        }
+        String sellerId = (mainFrame != null && mainFrame.getCurrentSeller() != null)
+                ? mainFrame.getCurrentSeller().getSellerId() : "SLR-001";
+        return new Product(id, sellerId, name, String.valueOf(cmbCategory.getSelectedItem()), price, stock,
+                0.0, txtDescription.getText().trim(), txtImagePath.getText().trim(), txtColors.getText().trim());
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent event) {
+        try {
+            if (event.getSource() == btnAdd) {
+                IdGenerator.syncFromDatabase();
+                Product product = createProduct(IdGenerator.nextProductId());
+                DatabaseManager.saveProduct(product);
+                loadProducts();
+                clearFields();
+                JOptionPane.showMessageDialog(this, "Product added: " + product.getId());
+            } else if (event.getSource() == btnUpdate) {
+                int index = listProducts.getSelectedIndex();
+                if (index < 0) {
+                    JOptionPane.showMessageDialog(this, "Select a product first.");
+                    return;
+                }
+                Product existing = productList.get(index);
+                Product product = createProduct(existing.getId());
+                product.setRating(existing.getRating());
+                product.setRatingCount(existing.getRatingCount());
+                DatabaseManager.saveProduct(product);
+                loadProducts();
+                JOptionPane.showMessageDialog(this, "Product updated.");
+            } else if (event.getSource() == btnDelete) {
+                int index = listProducts.getSelectedIndex();
+                if (index < 0) {
+                    JOptionPane.showMessageDialog(this, "Select a product first.");
+                    return;
+                }
+                DatabaseManager.deleteProduct(productList.get(index).getId());
+                loadProducts();
+                clearFields();
+            } else if (event.getSource() == btnClear) {
+                clearFields();
+            } else if (event.getSource() == btnBrowseImage) {
+                JFileChooser chooser = new JFileChooser();
+                chooser.setDialogTitle("Select Product Image");
+                chooser.setFileFilter(new FileNameExtensionFilter("Image Files (PNG, JPG, GIF)", "png", "jpg", "jpeg", "gif"));
+                if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                    File selectedFile = chooser.getSelectedFile();
+                    txtImagePath.setText(selectedFile.getAbsolutePath());
+                }
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Enter a valid numeric price and whole-number stock.", "Invalid Input", JOptionPane.WARNING_MESSAGE);
+        } catch (IllegalArgumentException | SQLException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Unable to Save", JOptionPane.WARNING_MESSAGE);
         }
     }
 
     private void clearFields() {
         txtName.setText("");
-        cmbCategory.setSelectedIndex(0);
         txtPrice.setText("");
         txtStock.setText("");
         txtImagePath.setText("");
-        txtColors.setText("Black,White");
+        txtColors.setText("");
         txtDescription.setText("");
+        cmbCategory.setSelectedIndex(0);
         listProducts.clearSelection();
     }
 }

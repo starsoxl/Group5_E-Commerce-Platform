@@ -2,9 +2,12 @@ package gui.buyer;
 
 import java.awt.*;
 import java.awt.event.*;
+import java.sql.SQLException;
 import javax.swing.*;
 
+import db.DatabaseManager;
 import gui.MainFrame;
+import model.Account;
 
 public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
 
@@ -18,7 +21,7 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
 
     private JPanel pageRegion, pageNotifs, pageShopping, pagePrivacy, pageAbout;
 
-    // ---------- Language & Region
+    // ---------- Language & Region (Locked to English / Philippines / PHP)
     private JPanel regionCard;
     private JLabel lblLanguage, lblRegion, lblCurrency;
     private JComboBox<String> cmbLanguage, cmbRegion, cmbCurrency;
@@ -49,19 +52,19 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
     private String savedRegion = "Philippines";
     private String savedCurrency = "₱ PHP (Philippine Peso)";
     private boolean savedOrderUpdates = true;
-    private boolean savedPromoAlerts = true;
+    private boolean savedPromoAlerts = false;
     private boolean savedCartReminders = false;
     private boolean savedEmailReceipts = true;
     private String savedCourier = "Standard Local (SPX / J&T)";
-    private boolean savedAutoVoucher = true;
+    private boolean savedAutoVoucher = false;
     private boolean savedShowOutOfStock = true;
-    private boolean savedKeepLoggedIn = true;
+    private boolean savedKeepLoggedIn = false;
     private boolean savedSaveHistory = true;
     private String savedTheme = "Warm Cream (Default)";
 
-    private static final String[] languages = {"English", "Filipino (Tagalog)"};
-    private static final String[] regions = {"Philippines", "Singapore", "Malaysia"};
-    private static final String[] currencies = {"₱ PHP (Philippine Peso)", "$ USD (US Dollar)"};
+    private static final String[] languages = {"English"};
+    private static final String[] regions = {"Philippines"};
+    private static final String[] currencies = {"₱ PHP (Philippine Peso)"};
     private static final String[] couriers = {
         "Standard Local (SPX / J&T)",
         "Flash Express",
@@ -76,6 +79,15 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
 
     public BuyerGeneralSettingsGUI(MainFrame mainFrame) {
         this.mainFrame = mainFrame;
+
+        if (mainFrame != null && mainFrame.getCurrentUser() != null) {
+            Account fresh = DatabaseManager.loadAccountById(mainFrame.getCurrentUser().getUserId());
+            Account user = fresh != null ? fresh : mainFrame.getCurrentUser();
+            String storedCourier = extractSavedCourier(user.getSavedNotes());
+            if (!storedCourier.isEmpty()) {
+                savedCourier = storedCourier;
+            }
+        }
 
         setPreferredSize(new Dimension(1280, 720));
         setLayout(null);
@@ -166,7 +178,7 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
         lblTitle.setForeground(Color.DARK_GRAY);
         contentPanel.add(lblTitle);
 
-        lblSubtitle = new JLabel("Customize your display language, country, and currency format.");
+        lblSubtitle = new JLabel("Default display language, country, and currency format for Shippidie.");
         lblSubtitle.setBounds(50, 55, 550, 20);
         lblSubtitle.setFont(new Font("Arial", Font.PLAIN, 12));
         lblSubtitle.setForeground(Color.GRAY);
@@ -209,6 +221,8 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
         regionCard.add(lblLanguage);
 
         cmbLanguage = new JComboBox<>(languages);
+        cmbLanguage.setSelectedItem(savedLanguage);
+        cmbLanguage.setEnabled(false);
         cmbLanguage.setBounds(40, 60, 380, 35);
         cmbLanguage.setBackground(Color.WHITE);
         regionCard.add(cmbLanguage);
@@ -219,6 +233,8 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
         regionCard.add(lblRegion);
 
         cmbRegion = new JComboBox<>(regions);
+        cmbRegion.setSelectedItem(savedRegion);
+        cmbRegion.setEnabled(false);
         cmbRegion.setBounds(460, 60, 380, 35);
         cmbRegion.setBackground(Color.WHITE);
         regionCard.add(cmbRegion);
@@ -229,9 +245,17 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
         regionCard.add(lblCurrency);
 
         cmbCurrency = new JComboBox<>(currencies);
+        cmbCurrency.setSelectedItem(savedCurrency);
+        cmbCurrency.setEnabled(false);
         cmbCurrency.setBounds(40, 155, 380, 35);
         cmbCurrency.setBackground(Color.WHITE);
         regionCard.add(cmbCurrency);
+
+        JLabel lblLocaleNote = new JLabel("Shippidie operates exclusively in English and Philippine Peso (₱ PHP).");
+        lblLocaleNote.setBounds(40, 205, 520, 20);
+        lblLocaleNote.setFont(new Font("Arial", Font.ITALIC, 12));
+        lblLocaleNote.setForeground(Color.GRAY);
+        regionCard.add(lblLocaleNote);
 
         // ==========================================
         // PAGE 2: NOTIFICATIONS
@@ -299,6 +323,7 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
         shoppingCard.add(lblCourier);
 
         cmbCourier = new JComboBox<>(couriers);
+        cmbCourier.setSelectedItem(savedCourier);
         cmbCourier.setBounds(40, 60, 380, 35);
         cmbCourier.setBackground(Color.WHITE);
         shoppingCard.add(cmbCourier);
@@ -377,6 +402,8 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
         aboutCard.add(lblTheme);
 
         cmbTheme = new JComboBox<>(themes);
+        if (mainFrame != null) cmbTheme.setSelectedItem(mainFrame.getApplicationTheme());
+        savedTheme = String.valueOf(cmbTheme.getSelectedItem());
         cmbTheme.setBounds(40, 60, 380, 35);
         cmbTheme.setBackground(Color.WHITE);
         aboutCard.add(cmbTheme);
@@ -392,13 +419,16 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
         txaLegal.setFont(new Font("Arial", Font.PLAIN, 13));
         txaLegal.setEditable(false);
         txaLegal.setText(
-            "TERMS OF SERVICE & PRIVACY POLICY\n" +
-            "--------------------------------------------------------------------------------\n" +
-            "1. Account Usage: Buyer accounts are intended for personal browsing, cart\n" +
-            "   management, and order placement within the Shippidie platform.\n\n" +
-            "2. Data Privacy: Saved delivery addresses, contact details, and order records\n" +
-            "   are used strictly for order fulfillment and account verification.\n\n" +
-            "3. Support & Credits: Built with Java Swing by Group 5."
+            "ABOUT SHIPPIDIE\n" +
+            "Shippidie is a Java Swing e-commerce application developed by Group 5.\n\n" +
+            "APPLICATION THEME\n" +
+            "Choose Warm Cream or Classic Light above, then select Save Settings to apply it.\n\n" +
+            "PROJECT INFORMATION\n" +
+            "Shippidie Desktop v1.0\n" +
+            "Group 5 E-Commerce Platform\n\n" +
+            "DATA NOTICE\n" +
+            "The application starts without sample buyer records, products, orders, or vouchers.\n" +
+            "Information appears after it is entered or created through the application."
         );
         aboutCard.add(txaLegal);
 
@@ -412,6 +442,49 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
         btnSave.addActionListener(this);
         btnReset.addActionListener(this);
         btnClearCache.addActionListener(this);
+    }
+
+    private String extractSavedCourier(String notes) {
+        if (notes == null || notes.trim().isEmpty()) return "";
+        for (String line : notes.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.toLowerCase().startsWith("courier:")) {
+                return trimmed.substring("courier:".length()).trim();
+            }
+        }
+        return "";
+    }
+
+    private String mergeCourierIntoNotes(String existingNotes, String courier) {
+        StringBuilder sb = new StringBuilder();
+        if (existingNotes != null && !existingNotes.trim().isEmpty()) {
+            for (String line : existingNotes.split("\\R")) {
+                if (!line.trim().toLowerCase().startsWith("courier:")) {
+                    if (sb.length() > 0) sb.append("\n");
+                    sb.append(line);
+                }
+            }
+        }
+        if (sb.length() > 0) sb.append("\n");
+        sb.append("COURIER:").append(courier);
+        return sb.toString();
+    }
+
+    private void persistCourierPreference(String courier) {
+        if (mainFrame == null || mainFrame.getCurrentUser() == null) return;
+        Account user = mainFrame.getCurrentUser();
+        String updatedNotes = mergeCourierIntoNotes(user.getSavedNotes(), courier);
+        user.setSavedNotes(updatedNotes);
+        try {
+            DatabaseManager.updateBuyerAccountSettings(
+                    user.getUserId(),
+                    user.getFullName(),
+                    user.getPhone(),
+                    user.getAddress(),
+                    user.getDefaultPayment(),
+                    updatedNotes
+            );
+        } catch (SQLException ignored) { }
     }
 
     private void switchPage(JButton activeBtn, JPanel activePage, String title, String subtitle) {
@@ -445,7 +518,7 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == btnMenuRegion) {
-            switchPage(btnMenuRegion, pageRegion, "Language & Region", "Customize your display language, country, and currency format.");
+            switchPage(btnMenuRegion, pageRegion, "Language & Region", "Default display language, country, and currency format for Shippidie.");
         } else if (e.getSource() == btnMenuNotifs) {
             switchPage(btnMenuNotifs, pageNotifs, "Notifications", "Choose which order alerts, promos, and emails you receive.");
         } else if (e.getSource() == btnMenuShopping) {
@@ -468,6 +541,10 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
             savedKeepLoggedIn = chkKeepLoggedIn.isSelected();
             savedSaveHistory = chkSaveHistory.isSelected();
             savedTheme = (String) cmbTheme.getSelectedItem();
+            persistCourierPreference(savedCourier);
+            if (mainFrame != null) {
+                mainFrame.setApplicationTheme(savedTheme);
+            }
 
             JOptionPane.showMessageDialog(this, "General settings successfully saved!");
         } else if (e.getSource() == btnReset) {
@@ -484,6 +561,9 @@ public class BuyerGeneralSettingsGUI extends JPanel implements ActionListener {
             chkKeepLoggedIn.setSelected(savedKeepLoggedIn);
             chkSaveHistory.setSelected(savedSaveHistory);
             cmbTheme.setSelectedItem(savedTheme);
+            if (mainFrame != null) {
+                mainFrame.setApplicationTheme(savedTheme);
+            }
         } else if (e.getSource() == btnClearCache) {
             int confirm = JOptionPane.showConfirmDialog(
                 this,

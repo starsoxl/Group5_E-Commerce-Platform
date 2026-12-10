@@ -187,6 +187,7 @@ public class MainFrame extends JFrame {
         reloadProductCatalog();
     }
 
+    
     public void onLoginSuccess(Account account) {
         this.currentUser = account;
         if (account == null) {

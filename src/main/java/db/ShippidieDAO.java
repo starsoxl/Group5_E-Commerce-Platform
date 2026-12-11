@@ -14,11 +14,13 @@ import model.CartItems;
 import model.Voucher;
 
 public class ShippidieDAO {
+    public static final ShippidieDAO INSTANCE = new ShippidieDAO();
+
     public static ProductHashTable productTable = new ProductHashTable();
-    private static final Map<String, UserRecord> USERS = new LinkedHashMap<>();
-    private static final Map<Integer, GeneralSettingsRecord> SETTINGS = new LinkedHashMap<>();
-    private static final Map<Integer, AddressRecord> ADDRESSES = new LinkedHashMap<>();
-    private static final Map<Integer, PaymentRecord> PAYMENTS = new LinkedHashMap<>();
+    private final Map<String, UserRecord> USERS = new LinkedHashMap<>();
+    private final Map<Integer, GeneralSettingsRecord> SETTINGS = new LinkedHashMap<>();
+    private final Map<Integer, AddressRecord> ADDRESSES = new LinkedHashMap<>();
+    private final Map<Integer, PaymentRecord> PAYMENTS = new LinkedHashMap<>();
 
     public static class UserRecord {
         public int userId;
@@ -72,7 +74,7 @@ public class ShippidieDAO {
         public boolean autoVoucher = true; public boolean showOutOfStock = true; public boolean keepLoggedIn = true; public boolean saveHistory = true;
     }
 
-    public static void registerInMemoryUser(String userId, String fullName, String email, String role) {
+    public void registerInMemoryUser(String userId, String fullName, String email, String role) {
         if (userId == null || userId.trim().isEmpty()) return;
         String cleanId = userId.trim();
         removeInMemoryUser(cleanId);
@@ -86,7 +88,7 @@ public class ShippidieDAO {
         USERS.put(record.email.toLowerCase(), record);
     }
 
-    public static void removeInMemoryUser(String userId) {
+    public void removeInMemoryUser(String userId) {
         if (userId == null || userId.trim().isEmpty()) return;
         String cleanId = userId.trim();
         int numericId = 0;
@@ -107,11 +109,11 @@ public class ShippidieDAO {
         }
     }
 
-    public static UserRecord getUserByEmail(String email) {
+    public UserRecord getUserByEmail(String email) {
         return email == null ? null : USERS.get(email.toLowerCase());
     }
 
-    public static UserRecord getUserById(int userId) {
+    public UserRecord getUserById(int userId) {
         for (UserRecord user : USERS.values()) if (user.userId == userId) return user;
         String formattedId = String.format("USR-%03d", userId);
         Account acc = DatabaseManager.loadAccountById(formattedId);
@@ -255,13 +257,13 @@ public class ShippidieDAO {
         return rec;
     }
 
-    public static AddressRecord getBuyerAddress(int userId) { return ADDRESSES.getOrDefault(userId, new AddressRecord()); }
-    public static boolean saveBuyerAddress(int userId, String recipient, String contact, String street, String city) {
+    public AddressRecord getBuyerAddress(int userId) { return ADDRESSES.getOrDefault(userId, new AddressRecord()); }
+    public boolean saveBuyerAddress(int userId, String recipient, String contact, String street, String city) {
         AddressRecord a = new AddressRecord(); a.recipientName = recipient; a.contactNumber = contact; a.streetBarangay = street; a.cityProvince = city; ADDRESSES.put(userId, a); return true;
     }
-    public static PaymentRecord getBuyerPayment(int userId) { return PAYMENTS.getOrDefault(userId, new PaymentRecord()); }
-    public static boolean saveBuyerPayment(int userId, PaymentRecord payment) { PAYMENTS.put(userId, payment); return true; }
+    public PaymentRecord getBuyerPayment(int userId) { return PAYMENTS.getOrDefault(userId, new PaymentRecord()); }
+    public boolean saveBuyerPayment(int userId, PaymentRecord payment) { PAYMENTS.put(userId, payment); return true; }
     public static String getBuyerOrdersSummaryText(int userId) { return "View your order history in Buyer Account Settings."; }
-    public static GeneralSettingsRecord getGeneralSettings(int userId) { return SETTINGS.computeIfAbsent(userId, key -> new GeneralSettingsRecord()); }
-    public static boolean saveGeneralSettings(int userId, GeneralSettingsRecord settings) { SETTINGS.put(userId, settings); return true; }
+    public GeneralSettingsRecord getGeneralSettings(int userId) { return SETTINGS.computeIfAbsent(userId, key -> new GeneralSettingsRecord()); }
+    public boolean saveGeneralSettings(int userId, GeneralSettingsRecord settings) { SETTINGS.put(userId, settings); return true; }
 }

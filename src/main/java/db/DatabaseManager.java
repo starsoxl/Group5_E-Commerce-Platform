@@ -289,7 +289,7 @@ public final class DatabaseManager {
             ps.executeUpdate();
         }
         Account acc = new Account(userId, fullName.trim(), cleanUser, cleanEmail, cleanRole, cleanPhone, "");
-        ShippidieDAO.registerInMemoryUser(userId, acc.getFullName(), acc.getEmail(), acc.getRole());
+        ShippidieDAO.INSTANCE.registerInMemoryUser(userId, acc.getFullName(), acc.getEmail(), acc.getRole());
         return acc;
     }
 
@@ -302,7 +302,7 @@ public final class DatabaseManager {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     Account acc = mapAccount(rs);
-                    ShippidieDAO.registerInMemoryUser(acc.getUserId(), acc.getFullName(), acc.getEmail(), acc.getRole());
+                    ShippidieDAO.INSTANCE.registerInMemoryUser(acc.getUserId(), acc.getFullName(), acc.getEmail(), acc.getRole());
                     return acc;
                 }
             }
@@ -1043,7 +1043,7 @@ public final class DatabaseManager {
                 }
 
                 conn.commit();
-                ShippidieDAO.registerInMemoryUser(cleanUserId, updatedFullName, email, role);
+                ShippidieDAO.INSTANCE.registerInMemoryUser(cleanUserId, updatedFullName, email, role);
             } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
@@ -1114,7 +1114,7 @@ public final class DatabaseManager {
                 if (linkedUserId != null && !linkedUserId.trim().isEmpty()) {
                     Account updated = loadAccountById(linkedUserId.trim());
                     if (updated != null) {
-                        ShippidieDAO.registerInMemoryUser(updated.getUserId(), updated.getFullName(), updated.getEmail(), updated.getRole());
+                        ShippidieDAO.INSTANCE.registerInMemoryUser(updated.getUserId(), updated.getFullName(), updated.getEmail(), updated.getRole());
                     }
                 }
             } catch (SQLException ex) {
@@ -1155,7 +1155,7 @@ public final class DatabaseManager {
                 }
 
                 conn.commit();
-                ShippidieDAO.removeInMemoryUser(cleanUserId);
+                ShippidieDAO.INSTANCE.removeInMemoryUser(cleanUserId);
             } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;

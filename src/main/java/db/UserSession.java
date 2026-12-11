@@ -18,9 +18,9 @@ public class UserSession {
         activeAccounts.put(ACTIVE_KEY, account);
         activeAccounts.put(account.getUserId(), account);
 
-        ShippidieDAO.registerInMemoryUser(
+        ShippidieDAO.INSTANCE.registerInMemoryUser(
                 account.getUserId(), account.getFullName(), account.getEmail(), account.getRole());
-        ShippidieDAO.UserRecord record = ShippidieDAO.getUserByEmail(account.getEmail());
+        ShippidieDAO.UserRecord record = ShippidieDAO.INSTANCE.getUserByEmail(account.getEmail());
         if (record != null) {
             activeRecords.put(ACTIVE_KEY, record);
         }
